@@ -1,22 +1,11 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Epoll.cpp                                          :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: vzurera- <vzurera-@student.42malaga.com    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2024/09/18 11:54:24 by vzurera-          #+#    #+#             */
-/*   Updated: 2025/09/13 18:41:56 by vzurera-         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #pragma region "Includes"
 
 	#include "Taskmaster/Taskmaster.hpp"
 
 	#include <unistd.h>															// close()
 	#include <cstring>															// strerror()
-	#include <sys/epoll.h>														//
+	#include <sys/epoll.h>														// epoll_create1(), epoll_ctl(), epoll_wait()
+	#include <algorithm>														// std::min()
 
 #pragma endregion
 

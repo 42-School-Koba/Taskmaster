@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Globbing.cpp                                       :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: vzurera- <vzurera-@student.42malaga.com    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2025/08/27 14:53:31 by vzurera-          #+#    #+#             */
-/*   Updated: 2025/09/08 17:43:12 by vzurera-         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #pragma region "Includes"
 
 	#include "Utils/Utils.hpp"
@@ -18,6 +6,7 @@
 	#include <regex>															// std::regex_match()
 	#include <filesystem>														// std::filesystem::path()
 	#include <pwd.h>															// struct passwd, getpwuid()
+	#include <algorithm>														// std::sort()
 
 #pragma endregion
 

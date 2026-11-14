@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   termcaps.cpp                                       :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: vzurera- <vzurera-@student.42malaga.com    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2024/12/04 14:07:05 by vzurera-          #+#    #+#             */
-/*   Updated: 2025/09/14 12:54:37 by vzurera-         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 // Multichar column 0 (currently ignored. If it is gonna be ignored, ignore prompt too)
 
 #pragma region "Includes"

@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Main.cpp                                           :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: vzurera- <vzurera-@student.42malaga.com    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2025/08/11 19:29:12 by vzurera-          #+#    #+#             */
-/*   Updated: 2025/09/12 13:36:42 by vzurera-         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #pragma region "Includes"
 
 	#include "Taskmaster/Taskmaster.hpp"
@@ -36,8 +24,6 @@
 			std::cerr << "Error: another taskmasterd instance is already running" << std::endl;
 			return (1);
 		}
-
-		// std::remove(tskm.logfile.c_str());	// REMOVE
 
 		Log.set_logfile(tskm.logfile);
 		Log.set_logfile_ready(true);

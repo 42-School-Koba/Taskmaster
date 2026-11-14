@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Signal.cpp                                        :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: vzurera- <vzurera-@student.42malaga.com    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2025/08/16 11:44:57 by vzurera-          #+#    #+#             */
-/*   Updated: 2025/09/09 22:06:12 by vzurera-         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #pragma region "Includes"
 
 	#include "Taskmaster/Taskmaster.hpp"
@@ -20,6 +8,7 @@
 	#include <iostream>															// std::exit()
 	#include <sys/wait.h>														// waitpid()
 	#include <sys/signalfd.h>													// struct signalfd_siginfo, signalfd()
+	#include <algorithm>														// std::find()
 
 #pragma endregion
 
@@ -72,8 +61,6 @@
 		void Signal::sigquit_handler(int sig) {
 			Log.info("Signal: received SIGQUIT indicating exit request");
 			signum = sig;
-			tskm.programs[2].stop(tskm.programs[2].processes[0]);
-			// tskm.programs[1].start(tskm.programs[1].processes[0]);
 		}
 
 	#pragma endregion
@@ -294,7 +281,7 @@
 			}
 
 			switch (fdsi.ssi_signo) {
-				case SIGQUIT:	sigquit_handler(fdsi.ssi_signo);	break; // return (1);
+				case SIGQUIT:	sigquit_handler(fdsi.ssi_signo);	return (1);
 				case SIGINT:	sigint_handler(fdsi.ssi_signo);		return (1);
 				case SIGTERM:	sigterm_handler(fdsi.ssi_signo);	return (1);
 				case SIGHUP:	sighup_handler(fdsi.ssi_signo);		break;

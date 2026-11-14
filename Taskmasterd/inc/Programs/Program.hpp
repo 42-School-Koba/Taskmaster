@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Program.hpp                                        :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: vzurera- <vzurera-@student.42malaga.com    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2025/09/02 17:24:36 by vzurera-          #+#    #+#             */
-/*   Updated: 2025/09/13 14:03:12 by vzurera-         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #pragma once
 
 #pragma region "Includes"
@@ -79,6 +67,7 @@
 			void		add_groups(std::map<std::string, std::string>& env, std::string& configFile, uint16_t order);
 			void		initialize();
 
+			int			switch_user(Process& proc);
 			void		process_start(Process& proc);
 
 	};

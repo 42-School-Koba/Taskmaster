@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Program.cpp                                        :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: vzurera- <vzurera-@student.42malaga.com    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2025/09/02 17:23:05 by vzurera-          #+#    #+#             */
-/*   Updated: 2025/09/13 20:11:55 by vzurera-         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #pragma region "Includes"
 
 	#include "Taskmaster/Taskmaster.hpp"
@@ -637,6 +625,30 @@
 		}
 	}
 
+	int Program::switch_user(Process& proc) {
+		std::string user = proc.user;
+		if (Utils::toLower(user) == "do not switch") user = tskm.user;
+		if (user.empty() || Utils::toLower(user) == "do not switch") return (0);
+
+		struct passwd *pw = nullptr; char *endptr = nullptr; errno = 0;
+		long uid = std::strtol(user.c_str(), &endptr, 10);
+		if (!*endptr && errno == 0 && uid >= 0 && uid <= INT_MAX)	pw = getpwuid(static_cast<uid_t>(uid));
+		else														pw = getpwnam(user.c_str());
+		if (!pw) return (1);
+
+		if (pw->pw_uid != getuid()) {
+			if (initgroups(pw->pw_name, pw->pw_gid))	return (1);
+			if (setgid(pw->pw_gid))						return (1);
+			if (setuid(pw->pw_uid))						return (1);
+		}
+
+		Utils::environment_add(proc.environment, "HOME", pw->pw_dir);
+		Utils::environment_add(proc.environment, "USER", pw->pw_name);
+		Utils::environment_add(proc.environment, "LOGNAME", pw->pw_name);
+
+		return (0);
+	}
+
 	void Program::process_start(Process& proc) {
 		int pipe_std_in[2];
 		int pipe_std_out[2];
@@ -679,21 +691,10 @@
 				proc.std_slave = open(pty_name, O_RDWR);
 				if (proc.std_slave == -1)						std::exit(-1);
 
-				// 2. Cambiar usuario
-				struct passwd *pw = getpwnam("kobay");
-				if (pw) {
-					if (initgroups(pw->pw_name, pw->pw_gid))	std::exit(-1);
-					if (setgid(pw->pw_gid))						std::exit(-1);
-					if (setuid(pw->pw_uid))						std::exit(-1);
-
-					unsetenv("HOME");
-					Utils::environment_add(proc.environment, "HOME", pw->pw_dir);
-					Utils::environment_add(proc.environment, "USER", pw->pw_name);
-					Utils::environment_add(proc.environment, "LOGNAME", pw->pw_name);
-					Utils::environment_add(proc.environment, "TERM", "xterm-256color");
-
-					if (chdir(Utils::expand_path(proc.directory_unexpanded, "", true, false).c_str())) std::exit(-1);
-				}
+				// 2. Cambiar usuario y directorio
+				if (switch_user(proc))							std::exit(-1);
+				Utils::environment_add(proc.environment, "TERM", "xterm-256color");
+				if (chdir(Utils::expand_path(proc.directory_unexpanded, "", true, false).c_str())) std::exit(-1);
 
 				// 3. Establecer como controlling terminal
 				if (ioctl(proc.std_slave, TIOCSCTTY, 0) == -1)	std::exit(-1);
@@ -705,20 +706,9 @@
 				close(proc.std_master);
 				if (proc.std_slave > 2) close(proc.std_slave);
 			} else {
-				// 1. Cambiar usuario
-				struct passwd *pw = getpwnam("kobay");
-				if (pw) {
-					if (initgroups(pw->pw_name, pw->pw_gid))	std::exit(-1);
-					if (setgid(pw->pw_gid))						std::exit(-1);
-					if (setuid(pw->pw_uid))						std::exit(-1);
-					
-					unsetenv("HOME");
-					Utils::environment_add(proc.environment, "HOME", pw->pw_dir);
-					Utils::environment_add(proc.environment, "USER", pw->pw_name);
-					Utils::environment_add(proc.environment, "LOGNAME", pw->pw_name);
-
-					if (chdir(Utils::expand_path(proc.directory_unexpanded, "", true, false).c_str())) std::exit(-1);
-				}
+				// 1. Cambiar usuario y directorio
+				if (switch_user(proc))							std::exit(-1);
+				if (chdir(Utils::expand_path(proc.directory_unexpanded, "", true, false).c_str())) std::exit(-1);
 
 				if (dup2(pipe_std_in[0], STDIN_FILENO) == -1) fail_code = -2;
 				close(pipe_std_in[0]);

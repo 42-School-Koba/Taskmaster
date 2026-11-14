@@ -1,20 +1,9 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Taskmaster.cpp                                     :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: vzurera- <vzurera-@student.42malaga.com    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2025/09/02 17:23:05 by vzurera-          #+#    #+#             */
-/*   Updated: 2025/09/13 19:43:39 by vzurera-         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #pragma region "Includes"
 
 	#include "Taskmaster/Taskmaster.hpp"
 
 	#include <cstring>															// strerror()
+	#include <algorithm>														// std::find_if()
 	#include <sstream>															// std::ostringstream
 	#include <iomanip>															// std::setw(), std::setfill()
 	#include <filesystem>														// std::filesistem::path()
