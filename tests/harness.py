@@ -27,7 +27,6 @@ import traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAEMON_BIN = os.path.join(ROOT, "bin", "taskmasterd")
 CTL_BIN = os.path.join(ROOT, "bin", "taskmasterctl")
-SUPPRESSIONS = os.path.join(ROOT, "Taskmasterd", ".valgrind.supp")
 
 VALGRIND = False			# run.py --valgrind
 VERBOSE = False				# run.py -v
@@ -86,7 +85,7 @@ def valgrind_prefix(log_pattern):
 	return [
 		"valgrind", "--quiet", "--leak-check=full", "--show-leak-kinds=definite,indirect",
 		"--errors-for-leak-kinds=definite,indirect", "--track-fds=no", "--child-silent-after-fork=yes",
-		f"--suppressions={SUPPRESSIONS}", f"--log-file={log_pattern}",
+		f"--log-file={log_pattern}",
 	]
 
 

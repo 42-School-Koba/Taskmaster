@@ -155,7 +155,7 @@
 			if (Utils::errors_maxLevel == WARNING)		  Log.warning	("configuration reloaded with warnings. Review recommended");
 			if (Utils::errors_maxLevel == ERROR)		  Log.error		("configuration reloaded with errors");
 			if (Utils::errors_maxLevel == CRITICAL) 	{ Log.critical	("configuration reloaded with critical errors"); result = 2; }
-		} else											  Log.info("configuration reloaded succesfully");
+		} else											  Log.info("configuration reloaded successfully");
 
 		if (chdir((tskm.directory.empty()) ? "/" : tskm.directory.c_str())) Log.warning("Taskmasterd: failed to change directory to " + tskm.directory);
 

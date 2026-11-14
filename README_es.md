@@ -62,7 +62,7 @@ Otros objetivos: `re`, `clean`, `fclean`, `wipe`, `test-valgrind`.
 
 ## 🚀 Primeros pasos
 
-La carpeta `etc/` tiene una configuración con un programa por cada caso del enunciado (uno que nunca arranca, uno que muere, uno que ignora `SIGTERM`, mucha salida con rotación...). Lo que demuestra cada uno está en [etc/README.md](etc/README.md).
+La carpeta `etc/` tiene una configuración con un programa por cada caso del enunciado (uno que nunca arranca, uno que muere, uno que ignora `SIGTERM`, mucha salida con rotación...). Cómo usarla en la evaluación, con los comandos y la salida esperada, está en [doc/evaluacion.md](doc/evaluacion.md).
 
 ```bash
 mkdir -p /tmp/taskmaster
@@ -267,7 +267,7 @@ python3 tests/run.py -k reload     # solo las pruebas cuyo nombre contiene 'relo
 python3 tests/run.py --valgrind    # daemon y cliente bajo valgrind (errores y fugas hacen fallar la prueba)
 ```
 
-64 pruebas en seis suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`). Cada una arranca su propio daemon en una carpeta temporal, así que van en paralelo (`-j N`). La shell interactiva se prueba en un pseudo-terminal: completado, historial, `Ctrl+R`, `tail -f` con `Ctrl+C`, attach y `Ctrl+]`, modo vi. Solo hace falta la librería estándar de Python.
+64 pruebas en seis suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`). Cada una arranca su propio daemon en una carpeta temporal, así que van en paralelo (`-j N`). La shell interactiva se prueba en un pseudo-terminal: completado, historial, `Ctrl+R`, `tail -f` con `Ctrl+C`, attach y `Ctrl+]`, modo vi. Solo hace falta la librería estándar de Python. Qué comprueba cada prueba está en [doc/evaluacion.md](doc/evaluacion.md#pruebas-automáticas).
 
 ## 📄 Licencia
 
