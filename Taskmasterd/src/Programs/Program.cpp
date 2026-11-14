@@ -540,6 +540,25 @@
 					disabled = true;
 				}
 			}
+
+			// Every process needs its own name (with numprocs > 1, process_name must use ${PROCESS_NUM})
+			if (!disabled) {
+				std::set<std::string> names;
+				for (const auto& proc : processes) {
+					if (!proc.name.empty() && names.insert(proc.name).second) continue;
+
+					entry = Config.get_value_entry(section, "process_name");
+					std::string	file = (entry) ? entry->filename : configFile;
+					int			line = (entry) ? entry->line : 0;
+					uint16_t	pos = (entry) ? entry->order : order;
+
+					if (proc.name.empty())	Utils::error_add(file, "[" + section + "] process_name: empty value", ERROR, line, pos);
+					else					Utils::error_add(file, "[" + section + "] process_name: '" + proc.name + "' is repeated, with numprocs > 1 it must contain ${PROCESS_NUM}", ERROR, line, pos);
+					Utils::error_add(file, "[" + section + "] program '" + name + "' is disabled due to configuration errors", ERROR, line, pos);
+					disabled = true;
+					break;
+				}
+			}
 		}
 
 	#pragma endregion
