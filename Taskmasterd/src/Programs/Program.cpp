@@ -383,7 +383,7 @@
 			}
 			if (!group_names.empty()) {
 				Utils::environment_add(env, "TASKMASTER_GROUP_NAMES", group_names);
-				Utils::environment_add(env, "GROUP_NAMES", group_name);
+				Utils::environment_add(env, "GROUP_NAMES", group_names);
 			}
 		}
 
@@ -510,22 +510,29 @@
 					proc.serverurl								= expand_vars(proc.environment, "serverurl");
 					Utils::environment_add(proc.environment, "TASKMASTER_PROCESS_NAME", proc.name);
 
-					// Restore Variables
-					if (!proc.serverurl.empty())				Utils::environment_add(proc.environment, "TASKMASTER_SERVER_URL", proc.serverurl);
-					if (HERE.empty())							Utils::environment_del(proc.environment, "HERE");
-					else										Utils::environment_add(proc.environment, "HERE", HERE);
-					if (HOST_NAME.empty())						Utils::environment_del(proc.environment, "HOST_NAME");
-					else										Utils::environment_add(proc.environment, "HOST_NAME", HOST_NAME);
-					if (GROUP_NAME.empty())						Utils::environment_del(proc.environment, "GROUP_NAME");
-					else										Utils::environment_add(proc.environment, "GROUP_NAME", GROUP_NAME);
-					if (GROUP_NAMES.empty())					Utils::environment_del(proc.environment, "GROUP_NAMES");
-					else										Utils::environment_add(proc.environment, "GROUP_NAMES", GROUP_NAMES);
-					if (NUMPROCS.empty())						Utils::environment_del(proc.environment, "NUMPROCS");
-					else										Utils::environment_add(proc.environment, "NUMPROCS", NUMPROCS);
-					if (PROCESS_NUM.empty())					Utils::environment_del(proc.environment, "PROCESS_NUM");
-					else										Utils::environment_add(proc.environment, "PROCESS_NUM", PROCESS_NUM);
-
+					// The variables of 'environment' can use ${PROCESS_NUM} and the others, so it goes before restoring them
+					std::map<std::string, std::string> before = proc.environment;
 					expand_vars(proc.environment, "environment");
+					std::set<std::string> user_keys;
+					for (const auto& [env_key, env_value] : proc.environment) {
+						auto it = before.find(env_key);
+						if (it == before.end() || it->second != env_value) user_keys.insert(env_key);
+					}
+
+					// Restore Variables (the ones only for the configuration), unless 'environment' sets them
+					auto restore = [&](const std::string& var, const std::string& value) {
+						if (user_keys.count(var))	return;
+						if (value.empty())			Utils::environment_del(proc.environment, var);
+						else						Utils::environment_add(proc.environment, var, value);
+					};
+					if (!proc.serverurl.empty())				Utils::environment_add(proc.environment, "TASKMASTER_SERVER_URL", proc.serverurl);
+					restore("HERE", HERE);
+					restore("HOST_NAME", HOST_NAME);
+					restore("GROUP_NAME", GROUP_NAME);
+					restore("GROUP_NAMES", GROUP_NAMES);
+					restore("NUMPROCS", NUMPROCS);
+					restore("PROCESS_NUM", PROCESS_NUM);
+
 					proc.configure_output(tskm.strip_ansi);
 
 					current_process++;

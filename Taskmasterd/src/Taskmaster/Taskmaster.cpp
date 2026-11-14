@@ -485,7 +485,7 @@
 	#pragma region "Reload"
 
 		void Taskmaster::reload() {
-			if (Config.sections.empty()) return;
+			if (!Config.file_loaded) return;
 
 			root_warning = false;
 			reload_programs.clear();
@@ -621,7 +621,7 @@
 		void Taskmaster::process_reload() {
 			last_reload = ReloadResult();
 
-			if (reload_programs.empty() && Config.sections.empty()) {
+			if (!Config.file_loaded) {
 				Log.info("Taskmasterd: no configuration loaded, keeping existing programs unchanged");
 				return;
 			}

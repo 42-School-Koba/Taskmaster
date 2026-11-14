@@ -40,6 +40,7 @@
 			std::map<std::string, std::map<std::string, ConfigEntry>>	sections;
 			std::map<std::string, std::map<std::string, std::string>>	defaultValues;
 			bool														is_root;
+			bool														file_loaded = false;			// The last load_file() could read the file
 			
 
 			// Keys

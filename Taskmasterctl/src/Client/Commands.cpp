@@ -359,15 +359,37 @@
 
 	#pragma region "Pid"
 
+		// Without arguments the pid of taskmasterd, with names the pid of each process (0 if it is not running)
 		static int cmd_pid(const std::vector<std::string>& args, bool) {
-			if (!args.empty()) return (usage("pid"));
-
 			Json result; std::string error;
-			int status = connection.call("GET", "/api/pid", Json(), result, error);
+
+			if (args.empty()) {
+				int status = connection.call("GET", "/api/pid", Json(), result, error);
+				if (status) return (report(status, error));
+
+				std::cout << result["pid"].as_int() << std::endl;
+				return (EXIT_OK);
+			}
+
+			std::string path = "/api/status";
+			for (size_t i = 0; i < args.size(); ++i) path += ((i) ? "&target=" : "?target=") + Http::url_encode(args[i]);
+
+			int status = connection.call("GET", path, Json(), result, error);
 			if (status) return (report(status, error));
 
-			std::cout << result["pid"].as_int() << std::endl;
-			return (EXIT_OK);
+			bool several = (result["processes"].items().size() > 1);
+			for (const auto& proc : result["processes"].items()) {
+				if (several) std::cout << proc["program"].as_string() << ":" << proc["name"].as_string() << " ";
+				std::cout << proc["pid"].as_int() << std::endl;
+			}
+
+			int code = EXIT_OK;
+			for (const auto& item : result["errors"].items()) {
+				std::cout << item["name"].as_string() << ": " << Output::color("ERROR", "1;31") << " (" << item["error"].as_string() << ")" << std::endl;
+				code = EXIT_ERROR;
+			}
+
+			return (code);
 		}
 
 	#pragma endregion
@@ -462,7 +484,7 @@
 		{ "reload",		"reload",								"Reload the configuration (only what changed is restarted)",			cmd_reload		},
 		{ "update",		"update",								"Same as reload",														cmd_reload		},
 		{ "shutdown",	"shutdown",								"Stop all the processes and taskmasterd",								cmd_shutdown	},
-		{ "pid",		"pid",									"Show the pid of taskmasterd",											cmd_pid			},
+		{ "pid",		"pid [name...|all]",					"Show the pid of taskmasterd, or of the given processes",				cmd_pid			},
 		{ "version",	"version",								"Show the versions of taskmasterctl and taskmasterd",					cmd_version		},
 		{ "open",		"open <unix:///path|http://host:port>",	"Connect to another taskmasterd",										cmd_open		},
 		{ "editor",		"editor [emacs|vi|dumb]",				"Show or change the line editor mode",									cmd_editor		},

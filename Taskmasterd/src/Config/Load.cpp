@@ -53,6 +53,7 @@
 		} else configFile = Utils::expand_path(configFile, "", true, false);
 
 		mainConfigFile = configFile;
+		file_loaded = false;
 
 		sections.clear();
 		currentSection.clear();
@@ -72,6 +73,8 @@
 			if (!in_reloading) Log.warning("Tasksmasterd: running without a configuration file");
 			return;
 		}
+
+		file_loaded = true;
 
 		std::string	line;
 		int			lineNumber = 0;
@@ -143,7 +146,7 @@
 		in_reloading = true;
 		load_file(mainConfigFile);
 
-		if (Config.sections.empty()) return (1);
+		if (!file_loaded) return (1);											// A valid file without programs removes them all
 
 		tskm.reload();
 

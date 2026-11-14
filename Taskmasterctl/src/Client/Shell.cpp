@@ -79,7 +79,7 @@
 			const std::string&	command = words[0];
 			size_t				argument = words.size() - 1;					// 1: the first argument
 
-			static const std::vector<std::string> with_targets = { "status", "start", "stop", "restart", "clear" };
+			static const std::vector<std::string> with_targets = { "status", "start", "stop", "restart", "clear", "pid" };
 			static const std::vector<std::string> one_process = { "attach", "fg", "events" };
 			static const std::vector<std::string> signals = { "HUP", "INT", "QUIT", "KILL", "USR1", "USR2", "TERM", "CONT", "STOP", "TSTP", "WINCH", "ALRM" };
 

@@ -6,6 +6,8 @@
 	#include <cstring>															// strerror()
 	#include <iostream>															// std::cerr()
 	#include <getopt.h>															// getopt_long()
+	#include <unistd.h>															// access()
+	#include <filesystem>														// std::filesystem::exists(), std::filesystem::is_directory()
 
 #pragma endregion
 
@@ -22,8 +24,12 @@
 		}
 
 		if (options.find_first_of('c') != std::string::npos) {
-			if (!Utils::valid_path(configuration, dir) || Utils::expand_path(configuration, dir, true, false).empty())
-				errors += "configuration:\t\tpath is invalid - " + std::string(strerror(errno)) + "\n";
+			// It only has to exist and be readable (the directory does not need to be writable, like /etc)
+			std::string path = Utils::expand_path(configuration, dir, true, false);
+			std::error_code ec;
+			if (path.empty() || !std::filesystem::exists(path, ec))		errors += "configuration:\t\tpath is invalid - " + std::string(strerror(ENOENT)) + "\n";
+			else if (std::filesystem::is_directory(path, ec))				errors += "configuration:\t\tpath is invalid - " + std::string(strerror(EISDIR)) + "\n";
+			else if (access(path.c_str(), R_OK))							errors += "configuration:\t\tpath is invalid - " + std::string(strerror(errno)) + "\n";
 		}
 
 		if (options.find_first_of('u') != std::string::npos) {
