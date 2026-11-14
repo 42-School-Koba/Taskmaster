@@ -33,6 +33,16 @@
 
 #pragma endregion
 
+#pragma region "Reload Result"
+
+	struct ReloadResult {
+		std::vector<std::string>	added;
+		std::vector<std::string>	changed;
+		std::vector<std::string>	removed;
+	};
+
+#pragma endregion
+
 #pragma region "Taskmaster"
 
 	class Taskmaster {
@@ -77,6 +87,7 @@
 			std::list<Program>					reload_programs;
 			std::unordered_map <int, Process *>	processes;
 			bool								root_warning = true;
+			ReloadResult						last_reload;
 
 			// Servers
 			UnixServer							unix_server;
@@ -134,9 +145,12 @@
 			std::string	expand_vars(std::map<std::string, std::string>& env, const std::string& key);
 
 			// Reload
-			bool		has_changes(const Program& old_prog, const Program& new_prog);
-			void		update_programs(Program& existing_prog, Program&& new_prog);
-			void		process_restarts();
+			void		reload_program(Program& existing, Program& updated, std::vector<Process*>& to_start);
+			void		remove_program(Program& program);
+			void		remove_process(Process& proc);
+		public:
+			void		cleanup_removed();
+		private:
 
 	};
 

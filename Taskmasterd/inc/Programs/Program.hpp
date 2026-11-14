@@ -37,7 +37,7 @@
 			uint16_t        			numprocs;
 			uint16_t        			numprocs_start;
 			bool						disabled;
-			bool						needs_restart;
+			bool						removing = false;				// Removed by a reload: it is deleted when no process is alive
 			std::deque<Process>			processes;						// deque: the addresses of the processes never change when adding or removing at the end
 			std::vector<std::string>	groups;
 

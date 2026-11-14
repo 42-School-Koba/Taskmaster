@@ -107,6 +107,7 @@
 			uint64_t							kill_ms;						// Monotonic, when SIGKILL was sent
 			bool								killed;
 			bool								restart_pending;
+			bool								removing;						// Removed by a reload: it is deleted when it is not alive
 			int									exit_code;
 			std::string							exit_reason;
 			std::string							spawn_error;
@@ -121,6 +122,11 @@
 			std::deque<StatusEvent>				history;
 
 			// --- METHODS ---
+
+			// Configuration
+			bool			same_config(const Process& other) const;
+			bool			needs_restart(const Process& other) const;
+			void			apply_config(const Process& other, bool strip_ansi);
 
 			// Commands
 			int				start(std::string& message);

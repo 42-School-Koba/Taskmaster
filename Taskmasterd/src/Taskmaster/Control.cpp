@@ -15,8 +15,10 @@
 		std::vector<Process*> Taskmaster::all_processes() {
 			std::vector<Process*> result;
 
-			for (auto& program : programs)
+			for (auto& program : programs) {
+				if (program.disabled) continue;
 				for (auto& proc : program.processes) result.push_back(&proc);
+			}
 
 			std::stable_sort(result.begin(), result.end(), [](const Process *a, const Process *b) { return (a->priority < b->priority); });
 
@@ -37,9 +39,9 @@
 			std::vector<Process*> result;
 			error.clear();
 
-			auto add_program = [&result](Program& program) { for (auto& proc : program.processes) result.push_back(&proc); };
+			auto add_program = [&result](Program& program) { for (auto& proc : program.processes) if (!proc.removing) result.push_back(&proc); };
 			auto find_program = [this](const std::string& name) -> Program* {
-				for (auto& program : programs) if (program.name == name && !program.disabled) return (&program);
+				for (auto& program : programs) if (program.name == name && !program.disabled && !program.removing) return (&program);
 				return (nullptr);
 			};
 			auto find_group = [this](const std::string& name) -> Group* {
@@ -56,7 +58,7 @@
 			if (target.empty()) { error = "no target"; return (result); }
 
 			if (target == "all" || target == "*") {
-				for (auto& program : programs) if (!program.disabled) add_program(program);
+				for (auto& program : programs) if (!program.disabled && !program.removing) add_program(program);
 			} else {
 				size_t colon = target.find(':');
 				std::string first = target.substr(0, colon);
@@ -70,19 +72,19 @@
 					else if	(group)		add_group(*group);
 					else {
 						for (auto& prog : programs)
-							for (auto& proc : prog.processes) if (proc.name == target && !prog.disabled) result.push_back(&proc);
+							for (auto& proc : prog.processes) if (proc.name == target && !proc.removing && !prog.disabled && !prog.removing) result.push_back(&proc);
 					}
 				} else if (second == "*") {
 					if		(program)	add_program(*program);
 					else if	(group)		add_group(*group);
 				} else if (program) {
-					for (auto& proc : program->processes) if (proc.name == second) result.push_back(&proc);
+					for (auto& proc : program->processes) if (proc.name == second && !proc.removing) result.push_back(&proc);
 				} else if (group) {
 					for (const auto& program_name : group->programs) {
 						Program *member = find_program(Utils::trim(program_name));
 						if (!member) continue;
 						if (member->name == second) add_program(*member);
-						else for (auto& proc : member->processes) if (proc.name == second) result.push_back(&proc);
+						else for (auto& proc : member->processes) if (proc.name == second && !proc.removing) result.push_back(&proc);
 					}
 				}
 			}
@@ -145,6 +147,8 @@
 
 	// Advances every process. Returns the milliseconds until the next timed transition, or -1
 	int Taskmaster::state_machine() {
+		cleanup_removed();
+
 		if (shutting_down) {
 			int highest = -1;
 

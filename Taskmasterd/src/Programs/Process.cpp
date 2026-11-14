@@ -61,6 +61,7 @@
 		kill_ms(0),
 		killed(false),
 		restart_pending(false),
+		removing(false),
 		exit_code(0),
 		exit_reason(""),
 		restart_count(0),
@@ -163,6 +164,94 @@
 			}
 
 			return (oss.str());
+		}
+
+	#pragma endregion
+
+#pragma endregion
+
+#pragma region "Configuration"
+
+	#pragma region "Same Config"
+
+		bool Process::same_config(const Process& other) const {
+			return (!needs_restart(other)
+				&& name == other.name
+				&& priority == other.priority
+				&& autostart == other.autostart
+				&& startsecs == other.startsecs
+				&& autorestart == other.autorestart
+				&& startretries == other.startretries
+				&& exitcodes == other.exitcodes
+				&& stopsignal == other.stopsignal
+				&& stopwaitsecs == other.stopwaitsecs
+				&& stopasgroup == other.stopasgroup
+				&& killasgroup == other.killasgroup
+				&& stdout_logfile == other.stdout_logfile
+				&& stdout_logfile_maxbytes == other.stdout_logfile_maxbytes
+				&& stdout_logfile_backups == other.stdout_logfile_backups
+				&& stdout_logfile_syslog == other.stdout_logfile_syslog
+				&& stderr_logfile == other.stderr_logfile
+				&& stderr_logfile_maxbytes == other.stderr_logfile_maxbytes
+				&& stderr_logfile_backups == other.stderr_logfile_backups
+				&& stderr_logfile_syslog == other.stderr_logfile_syslog);
+		}
+
+	#pragma endregion
+
+	#pragma region "Needs Restart"
+
+		// Changes that only take effect in a new process. The rest are applied to the running one
+		bool Process::needs_restart(const Process& other) const {
+			return (command != other.command
+				|| arguments != other.arguments
+				|| directory != other.directory
+				|| user != other.user
+				|| umask != other.umask
+				|| environment != other.environment
+				|| tty_mode != other.tty_mode
+				|| redirect_stderr != other.redirect_stderr);
+		}
+
+	#pragma endregion
+
+	#pragma region "Apply Config"
+
+		// Copies the configuration of 'other' and keeps the runtime state (pid, status, history, descriptors)
+		void Process::apply_config(const Process& other, bool strip_ansi) {
+			name						= other.name;
+			directory					= other.directory;
+			directory_unexpanded		= other.directory_unexpanded;
+			command						= other.command;
+			arguments					= other.arguments;
+			priority					= other.priority;
+			user						= other.user;
+			umask						= other.umask;
+			autostart					= other.autostart;
+			startsecs					= other.startsecs;
+			autorestart					= other.autorestart;
+			startretries				= other.startretries;
+			exitcodes					= other.exitcodes;
+			stopsignal					= other.stopsignal;
+			stopwaitsecs				= other.stopwaitsecs;
+			stopasgroup					= other.stopasgroup;
+			killasgroup					= other.killasgroup;
+			tty_mode					= other.tty_mode;
+			redirect_stderr				= other.redirect_stderr;
+			stdout_logfile				= other.stdout_logfile;
+			stdout_logfile_maxbytes		= other.stdout_logfile_maxbytes;
+			stdout_logfile_backups		= other.stdout_logfile_backups;
+			stdout_logfile_syslog		= other.stdout_logfile_syslog;
+			stderr_logfile				= other.stderr_logfile;
+			stderr_logfile_maxbytes		= other.stderr_logfile_maxbytes;
+			stderr_logfile_backups		= other.stderr_logfile_backups;
+			stderr_logfile_syslog		= other.stderr_logfile_syslog;
+			serverurl					= other.serverurl;
+			environment					= other.environment;
+			program_name				= other.program_name;
+			process_num					= other.process_num;
+
+			configure_output(strip_ansi);
 		}
 
 	#pragma endregion
@@ -418,7 +507,7 @@
 					set_state(ProcessState::EXITED, now);
 
 					bool restart = (autorestart == 1 || (autorestart == 2 && !expected));
-					if (restart && !tskm.shutting_down) {
+					if (restart && !tskm.shutting_down && !removing) {
 						if (uptime < MIN_UPTIME_MS)	spawn_failed(now);					// Dies too quickly: retry with backoff, and give up after 'startretries'
 						else					{ restart_count = 0; spawn(now); }
 					}
@@ -430,7 +519,7 @@
 					Log.info("stopped: " + name + " (" + exit_reason + ")");
 					set_state(ProcessState::STOPPED, now);
 
-					if (restart_pending && !tskm.shutting_down) {
+					if (restart_pending && !tskm.shutting_down && !removing) {
 						restart_pending = false;
 						restart_count = 0;
 						spawn(now);

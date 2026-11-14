@@ -65,6 +65,21 @@
 
 	#pragma endregion
 
+	#pragma region "Close Process"
+
+		// Closes every fd that belongs to a process (also old outputs still kept open by its children)
+		void Event::close_process(const Process *proc) {
+			if (!proc) return;
+
+			std::vector<int> fds;
+			for (const auto& [fd, event] : events)
+				if (event.proc == proc) fds.push_back(fd);
+
+			for (int fd : fds) close_fd(fd);
+		}
+
+	#pragma endregion
+
 	#pragma region "Remove"
 
 		#pragma region "Event"

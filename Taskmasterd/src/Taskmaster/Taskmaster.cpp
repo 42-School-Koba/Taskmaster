@@ -511,171 +511,188 @@
 
 #pragma region "Reload"
 
-	#pragma region "Has Changes"
+	#pragma region "Remove Process"
 
-		bool Taskmaster::has_changes(const Program& old_prog, const Program& new_prog) {
-			// Comparar campos básicos del programa
-			if (old_prog.name != new_prog.name ||
-				old_prog.numprocs != new_prog.numprocs ||
-				old_prog.numprocs_start != new_prog.numprocs_start ||
-				old_prog.disabled != new_prog.disabled) {
-				return true;
-			}
+		// Stops a process that is no longer in the configuration. cleanup_removed() deletes it when it is not alive
+		void Taskmaster::remove_process(Process& proc) {
+			std::string message;
 
-			// Si no hay procesos en alguno de los programas, hay cambios
-			if (old_prog.processes.empty() || new_prog.processes.empty()) {
-				return old_prog.processes.size() != new_prog.processes.size();
-			}
-
-			// Comparar solo el primer proceso
-			const auto& old_proc = old_prog.processes[0];
-			const auto& new_proc = new_prog.processes[0];
-
-			// Cambios críticos que requieren reinicio
-			return (old_proc.command != new_proc.command ||
-					old_proc.arguments != new_proc.arguments ||
-					old_proc.directory != new_proc.directory ||
-					old_proc.user != new_proc.user ||
-					old_proc.umask != new_proc.umask ||
-					old_proc.environment != new_proc.environment ||
-					old_proc.tty_mode != new_proc.tty_mode ||
-					old_proc.redirect_stderr != new_proc.redirect_stderr ||
-					old_proc.autostart != new_proc.autostart ||
-					old_proc.autorestart != new_proc.autorestart ||
-					old_proc.startsecs != new_proc.startsecs ||
-					old_proc.startretries != new_proc.startretries ||
-					old_proc.exitcodes != new_proc.exitcodes ||
-					old_proc.stopsignal != new_proc.stopsignal ||
-					old_proc.stopwaitsecs != new_proc.stopwaitsecs ||
-					old_proc.stopasgroup != new_proc.stopasgroup ||
-					old_proc.killasgroup != new_proc.killasgroup ||
-					old_proc.stdout_logfile != new_proc.stdout_logfile ||
-					old_proc.stdout_logfile_maxbytes != new_proc.stdout_logfile_maxbytes ||
-					old_proc.stdout_logfile_backups != new_proc.stdout_logfile_backups ||
-					old_proc.stdout_logfile_syslog != new_proc.stdout_logfile_syslog ||
-					old_proc.stderr_logfile != new_proc.stderr_logfile ||
-					old_proc.stderr_logfile_maxbytes != new_proc.stderr_logfile_maxbytes ||
-					old_proc.stderr_logfile_backups != new_proc.stderr_logfile_backups ||
-					old_proc.stderr_logfile_syslog != new_proc.stderr_logfile_syslog ||
-					old_proc.serverurl != new_proc.serverurl ||
-					old_proc.priority != new_proc.priority);
+			proc.removing = true;
+			proc.autostart = false;
+			if (proc.is_running() || proc.status == ProcessState::BACKOFF) proc.stop(message);
 		}
 
 	#pragma endregion
 
-	#pragma region "Update Programs"
+	#pragma region "Remove Program"
 
-		void Taskmaster::update_programs(Program& existing_prog, Program&& new_prog) {
-			std::vector<Process> runtime_backup;
-			for (const auto& proc : existing_prog.processes) {
-				Process backup;
-				backup.pid = proc.pid;
-				backup.status = proc.status;
-				backup.start_time = proc.start_time;
-				backup.stop_time = proc.stop_time;
-				backup.state_ms = proc.state_ms;
-				backup.killed = proc.killed;
-				backup.process_num = proc.process_num;
-				backup.name = proc.name;
-				runtime_backup.push_back(backup);
-			}
-
-			existing_prog.section = std::move(new_prog.section);
-			existing_prog.name = std::move(new_prog.name);
-			existing_prog.numprocs = new_prog.numprocs;
-			existing_prog.numprocs_start = new_prog.numprocs_start;
-			existing_prog.disabled = new_prog.disabled;
-			existing_prog.groups = std::move(new_prog.groups);
-			existing_prog.processes = std::move(new_prog.processes);
-
-			for (auto& new_proc : existing_prog.processes) {
-				for (const auto& backup : runtime_backup) {
-					if (new_proc.name == backup.name || new_proc.process_num == backup.process_num) {
-						new_proc.pid = backup.pid;
-						new_proc.status = backup.status;
-						new_proc.start_time = backup.start_time;
-						new_proc.stop_time = backup.stop_time;
-						new_proc.state_ms = backup.state_ms;
-						new_proc.killed = backup.killed;
-						break;
-					}
-				}
-			}
+		void Taskmaster::remove_program(Program& program) {
+			program.removing = true;
+			for (auto& proc : program.processes) remove_process(proc);
 		}
 
 	#pragma endregion
 
-	#pragma region "Process Restarts"
+	#pragma region "Reload Program"
 
-		void Taskmaster::process_restarts() {
-			for (auto& program : programs) {
-				if (program.needs_restart) {
-					// parada y reinicio de procesos
-					Log.info("process restart for program: " + program.name);
-					program.needs_restart = false;
+		// Applies the new configuration of a program that already exists. Unchanged processes are not touched
+		void Taskmaster::reload_program(Program& existing, Program& updated, std::vector<Process*>& to_start) {
+			bool		changed = false;
+			uint16_t	old_count = static_cast<uint16_t>(existing.processes.size());
+			uint16_t	new_count = static_cast<uint16_t>(updated.processes.size());
+
+			existing.section = updated.section;
+			existing.groups = updated.groups;
+			existing.numprocs = updated.numprocs;
+			existing.numprocs_start = updated.numprocs_start;
+
+			// Processes in both configurations
+			for (uint16_t i = 0; i < old_count && i < new_count; ++i) {
+				Process& proc = existing.processes[i];
+				Process& next = updated.processes[i];
+
+				if (proc.removing) {
+					// It was being removed by a previous reload and comes back
+					proc.removing = false;
+					proc.apply_config(next, strip_ansi);
+					changed = true;
+					if (proc.is_alive())		{ std::string message; proc.restart(message); }
+					else if (proc.autostart)	to_start.push_back(&proc);
+					continue;
 				}
+
+				if (proc.same_config(next)) continue;
+
+				changed = true;
+				bool restart = proc.needs_restart(next);
+				proc.apply_config(next, strip_ansi);
+
+				if (restart) {
+					Log.info("Taskmasterd: process '" + proc.name + "' changed, restarting");
+					if (proc.is_alive())		{ std::string message; proc.restart(message); }
+					else if (proc.autostart)	to_start.push_back(&proc);
+				} else Log.info("Taskmasterd: process '" + proc.name + "' updated without restart");
 			}
+
+			// More processes: the new ones are added at the end
+			for (uint16_t i = old_count; i < new_count; ++i) {
+				existing.processes.push_back(std::move(updated.processes[i]));
+				Process& proc = existing.processes.back();
+				Log.info("Taskmasterd: process '" + proc.name + "' added");
+				if (proc.autostart) to_start.push_back(&proc);
+				changed = true;
+			}
+
+			// Fewer processes: the extra ones are stopped and deleted when they finish
+			for (uint16_t i = new_count; i < old_count; ++i) {
+				Process& proc = existing.processes[i];
+				if (proc.removing) continue;
+				Log.info("Taskmasterd: process '" + proc.name + "' removed");
+				remove_process(proc);
+				changed = true;
+			}
+
+			if (changed) last_reload.changed.push_back(existing.name);
 		}
 
 	#pragma endregion
 
 	#pragma region "Process Reload"
 
+		// Applies the configuration loaded by reload() to the running programs
 		void Taskmaster::process_reload() {
-			// If reload_programs is empty, it means no valid configuration was loaded
-			// In this case, we should not modify the existing programs
-			if (reload_programs.empty()) {
-				Log.info("no programs found in configuration, keeping existing programs unchanged");
+			last_reload = ReloadResult();
+
+			if (reload_programs.empty() && Config.sections.empty()) {
+				Log.info("Taskmasterd: no configuration loaded, keeping existing programs unchanged");
 				return;
 			}
 
-			bool is_restart = false;
-			std::vector<bool> processed(reload_programs.size(), false);
+			std::vector<Process*> to_start;
 
-			auto programs_it = programs.begin();
-			while (programs_it != programs.end()) {
-				bool found = false;
-				size_t i = 0;
-				for (auto rld_it = reload_programs.begin(); rld_it != reload_programs.end(); ++rld_it, ++i) {
-					auto& rld_program = *rld_it;
-					if (programs_it->name == rld_program.name) {
-						found = true;
-						processed[i] = true;
-						// Hay cambios en un programa
-						if (has_changes(*programs_it, rld_program)) {
-							programs_it->needs_restart = true;
-							is_restart = true;
-							Log.info("Program '" + programs_it->name + "' marked for restart due to config changes");
-						}
-						update_programs(*programs_it, std::move(rld_program)); break;
-					}
-				}
-				if (!found) {
-					// El programa se ha eliminado
-					Log.info("Program '" + programs_it->name + "' removed");
-					// si esta en ejecucion, detener antes de borrar
-					programs_it = programs.erase(programs_it);
-				} else	programs_it++;
+			// Programs that are no longer in the configuration
+			for (auto& program : programs) {
+				if (program.removing) continue;
+
+				auto it = std::find_if(reload_programs.begin(), reload_programs.end(), [&program](const Program& updated) { return (updated.name == program.name); });
+				if (it != reload_programs.end()) continue;
+
+				Log.info("Taskmasterd: program '" + program.name + "' removed");
+				last_reload.removed.push_back(program.name);
+				remove_program(program);
 			}
 
-			// Hay programas nuevos
-			size_t i = 0;
-			for (auto rld_it = reload_programs.begin(); rld_it != reload_programs.end(); ++rld_it, ++i) {
-				if (processed[i]) continue; // Skip already processed programs
+			// Programs that exist and new programs
+			for (auto it = reload_programs.begin(); it != reload_programs.end(); ) {
+				Program& updated = *it;
 
-				auto& rld_program = *rld_it;
-				if (rld_program.name.empty()) {
-					Log.error("Attempting to add program with empty name - skipping");
+				auto existing = std::find_if(programs.begin(), programs.end(), [&updated](const Program& program) { return (program.name == updated.name && !program.removing); });
+
+				if (existing != programs.end() && !existing->disabled) {
+					if (updated.disabled) {
+						Log.warning("Taskmasterd: program '" + updated.name + "' has configuration errors, keeping the previous configuration");
+						++it; continue;
+					}
+
+					reload_program(*existing, updated, to_start);
+					++it; continue;
+				}
+
+				if (existing != programs.end()) remove_program(*existing);		// The old one had errors: it is replaced
+
+				if (!updated.disabled) {
+					Log.info("Taskmasterd: program '" + updated.name + "' added");
+					last_reload.added.push_back(updated.name);
+					for (auto& proc : updated.processes) if (proc.autostart) to_start.push_back(&proc);
+				}
+
+				auto next = std::next(it);
+				programs.splice(programs.end(), reload_programs, it);			// The node is moved: the addresses of its processes do not change
+				it = next;
+			}
+
+			reload_programs.clear();
+			cleanup_removed();
+
+			// Start in priority order
+			std::stable_sort(to_start.begin(), to_start.end(), [](const Process *a, const Process *b) { return (a->priority < b->priority); });
+			for (Process *proc : to_start) {
+				std::string message;
+				if (!proc->is_running()) proc->start(message);
+			}
+
+			if (last_reload.added.empty() && last_reload.changed.empty() && last_reload.removed.empty())
+				Log.info("Taskmasterd: reload finished, no changes");
+		}
+
+	#pragma endregion
+
+	#pragma region "Cleanup Removed"
+
+		// Deletes the removed processes and programs that are no longer alive
+		void Taskmaster::cleanup_removed() {
+			for (auto it = programs.begin(); it != programs.end(); ) {
+				Program& program = *it;
+
+				// Removed processes are always at the end
+				while (!program.processes.empty() && program.processes.back().removing && !program.processes.back().is_alive()) {
+					Process& proc = program.processes.back();
+					proc.close_fds();
+					event.close_process(&proc);
+					program.processes.pop_back();
+				}
+
+				bool alive = false;
+				for (auto& proc : program.processes) if (proc.is_alive()) { alive = true; break; }
+
+				if (program.removing && !alive) {
+					for (auto& proc : program.processes) { proc.close_fds(); event.close_process(&proc); }
+					it = programs.erase(it);
 					continue;
 				}
-				Log.info("New program '" + rld_program.name + "' added");
-				programs.emplace_back(std::move(rld_program));
-			}
 
-			// Si hay cambios críticos, programar restart de procesos afectados
-			if (is_restart) process_restarts();
-			
-			reload_programs.clear();
+				++it;
+			}
 		}
 
 	#pragma endregion

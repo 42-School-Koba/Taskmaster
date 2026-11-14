@@ -308,7 +308,7 @@
 
 			std::string original_value = entry->value;
 			bool restore_original = (entry->value.find("$PROCESS_NUM") != std::string::npos || entry->value.find("${PROCESS_NUM}") != std::string::npos || entry->value.find("${PROCESS_NUM:") != std::string::npos);
-			if ((key == "stdout_logfile" || key == "stderr_logfile") && Utils::toUpper(Utils::trim(entry->value)) == "AUTO") restore_original = true;
+			if ((key == "stdout_logfile" || key == "stderr_logfile" || key == "serverurl") && Utils::toUpper(Utils::trim(entry->value)) == "AUTO") restore_original = true;
 
 			try {
 				entry->value = Utils::environment_expand(env, entry->value);
@@ -399,7 +399,7 @@
 		void Program::initialize() {
 			std::string configFile;
 			uint16_t	order = 0;
-			disabled = needs_restart = false;
+			disabled = false;
 
 			ConfigParser::ConfigEntry *entry = Config.get_value_entry(section, "directory");
 			if (!entry)	  configFile = Utils::expand_path(".", "", true, false);

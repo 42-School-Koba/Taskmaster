@@ -62,6 +62,7 @@
 			Process*	get_process(int fd);
 			void		remove(int fd);
 			void		close_fd(int fd);
+			void		close_process(const Process *proc);
 			void		remove_clients();
 			void		clear();
 			void		close_clear();
