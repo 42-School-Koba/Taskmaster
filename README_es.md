@@ -1,10 +1,9 @@
 <div align="center">
 
-![WIP](https://img.shields.io/badge/work%20in%20progress-yellow?style=for-the-badge)
 ![System & Kernel](https://img.shields.io/badge/System-brown?style=for-the-badge)
 ![Job Control](https://img.shields.io/badge/Job-Control-blue?style=for-the-badge)
-![Daemon Proceds](https://img.shields.io/badge/Daemon-Process-green?style=for-the-badge)
-![C++ Language](https://img.shields.io/badge/Language-C++-red?style=for-the-badge)
+![Daemon Process](https://img.shields.io/badge/Daemon-Process-green?style=for-the-badge)
+![C++ Language](https://img.shields.io/badge/Language-C++17-red?style=for-the-badge)
 
 *Un daemon de control de trabajos con características similares a supervisor*
 
@@ -18,562 +17,257 @@
 
 [README in English](README.md)
 
-`Taskmaster` es un proyecto de `42 School` que implementa un daemon completo de control de trabajos con funcionalidades similares a supervisor. Este sistema permite gestionar procesos en segundo plano, mantenerlos vivos, reiniciarlos automáticamente cuando sea necesario y proporcionar un control total sobre su ciclo de vida. El proyecto incluye tanto el daemon principal como un cliente de control con shell interactivo avanzado.
+`Taskmaster` es un proyecto de `42 School`: un daemon de control de trabajos al estilo de [supervisor](http://supervisord.org). Arranca programas, los mantiene vivos, los reinicia cuando mueren y permite controlarlos desde una shell, desde la línea de órdenes o desde una página web. Va más allá del enunciado: el mismo formato de configuración y el mismo comportamiento que supervisor, una API HTTP + JSON de verdad, una interfaz web con terminal, un editor de línea con modos emacs y vi, y una batería de pruebas automáticas.
+
+Todo es C++17 con la librería estándar y POSIX: sin librerías externas.
 
 ## ✨ Características
 
-### Daemon Principal (taskmasterd)
-- `Daemon Real`: Proceso que se ejecuta en segundo plano de forma independiente
-- `Control de Procesos`: Supervisión completa del ciclo de vida de procesos
-- `Configuración Dinámica`: Recarga de configuración sin parar el daemon (SIGHUP)
-- `Sistema de Logging`: Gestión avanzada con rotación automática y soporte syslog
-- `Privilege De-escalation`: Capacidad de ejecutarse como usuario específico
-- `Múltiples Protocolos`: Conexión vía UNIX sockets e INET sockets
-- `Variables Avanzadas`: Soporte para expansión de variables en configuración
-- `Gestión de Recursos`: Control de descriptores de archivos y procesos mínimos
+### Daemon (`taskmasterd`)
+- Daemon de verdad (doble fork, `setsid`, pidfile con bloqueo) o en primer plano con `-n`
+- La máquina de estados de supervisor: `STOPPED`, `STARTING`, `RUNNING`, `BACKOFF`, `STOPPING`, `EXITED`, `FATAL`
+- `startsecs`, `startretries`, `autorestart` (`true` / `false` / `unexpected`), `exitcodes`, `stopsignal`, `stopwaitsecs`, `stopasgroup`, `killasgroup`, prioridades
+- `numprocs`, grupos, entorno, directorio de trabajo, umask, usuario por programa, pseudo-terminal (`tty_mode`)
+- stdout / stderr a ficheros con rotación, `redirect_stderr`, syslog, limpieza de códigos ANSI
+- Recarga en caliente (`SIGHUP` o `reload`): solo se toca lo que cambia, el resto conserva su pid
+- Bajada de privilegios: arrancado como root con `user=` en `[taskmasterd]`, cambia a ese usuario antes de crear ningún fichero
+- Servidor HTTP/1.1 + JSON en un socket UNIX y/o TCP, con autenticación (contraseña en claro o `{SHA}`), sesiones y bloqueo tras varios intentos fallidos
+- Interfaz web servida por el propio daemon
 
-### Cliente de Control (taskmasterctl)
-- `Shell Interactivo Avanzado`: Con readline personalizado y soporte de modo `vi`
-- `Historial Completo`: Con búsqueda y expansión de historial
-- `Autocompletado`: Sistema inteligente de completado
-- `Attach/Detach`: Conexión y desconexión a procesos supervisados en tiempo real
-- `Control Remoto`: Gestión del daemon desde cliente remoto
+### Cliente (`taskmasterctl`)
+- Los comandos de `supervisorctl` y algunos más (`events`, `open`, `editor`, `history`)
+- Editor de línea propio (portado de 42sh): modos emacs, vi y tonto, historial con `Ctrl+R`, anillo de cortes, deshacer, varias filas, caracteres anchos
+- Completado según el contexto: comandos, programas, grupos, `grupo:*`, `programa:proceso`, señales, `stdout`/`stderr`
+- `start` / `stop` / `restart` esperan a que los procesos terminen; `tail -f`, `maintail -f`
+- `attach` (o `fg`): tu terminal conectado al proceso, `Ctrl+]` para soltarlo
+- Modo no interactivo con códigos de salida (0 bien, 1 error, 2 no puede conectar) y órdenes por stdin
 
-### Parser de Configuración
-- `Sintaxis Supervisor`: Compatible con formato supervisor estándar
-- `Parser Propio`: Implementación personalizada para máximo control
-- `Variables Dinámicas`: Soporte completo para variables del sistema y personalizadas
-- `Modificadores de Variables`: Sintaxis avanzada para manipulación de strings y números
+### Web
+- Login, estado en vivo, filtro, selección múltiple
+- Start / stop / restart, señales, clear, events, reload (con los errores de la configuración), shutdown
+- Tail en vivo de cada proceso y del log del daemon
+- Attach con [xterm.js](https://xtermjs.org) por WebSocket (eco local para los procesos sin terminal)
+- Tema claro y oscuro, funciona en el móvil
 
-## 🔧 Instalación
+## 🔧 Compilar
 
 ```bash
 git clone https://github.com/Kobayashi82/taskmaster.git
 cd taskmaster
-make
-
-# Ejecutables generados en la carpeta bin/:
-# taskmasterd     - El daemon principal
-# taskmasterctl   - Cliente de control interactivo
+make              # bin/taskmasterd y bin/taskmasterctl
+make test         # pruebas automáticas
 ```
 
-## 🖥️ Uso del Daemon (taskmasterd)
+Otros objetivos: `re`, `clean`, `fclean`, `wipe`, `test-valgrind`.
 
-### Opciones Disponibles
+## 🚀 Primeros pasos
+
+La carpeta `etc/` tiene una configuración con un programa por cada caso del enunciado (uno que nunca arranca, uno que muere, uno que ignora `SIGTERM`, mucha salida con rotación...). Lo que demuestra cada uno está en [etc/README.md](etc/README.md).
 
 ```bash
-Usage: taskmasterd: [ OPTION... ]
+mkdir -p /tmp/taskmaster
+bin/taskmasterd -c etc/taskmasterd.conf          # en segundo plano
+bin/taskmasterctl -c etc/taskmasterd.conf        # shell de control
 ```
 
-#### Configuración y Ejecución:
-- `-c, --configuration=FILENAME`: Archivo de configuración
-- `-n, --nodaemon`: Ejecutar en primer plano (no como daemon)
-- `-s, --silent`: No mostrar logs en stdout (solo cuando no se ejecuta como daemon)
-- `-d, --directory=DIRECTORY`: Directorio de trabajo del daemon
-- `-k, --nocleanup`: Prevenir limpieza automática al iniciar
+Web: <http://localhost:4242> (usuario `admin`, contraseña `taskmaster`).
 
-#### Control de Usuario y Permisos:
-- `-u, --user=USER`: Ejecutar como usuario específico (o UID numérico)
-- `-m, --umask=UMASK`: Máscara umask para subprocesos (por defecto: 022)
+## 🖥️ taskmasterd
 
-#### Sistema de Logging:
-- `-l, --logfile=FILENAME`: Archivo de log principal
-- `-y, --logfile_maxbytes=BYTES`: Tamaño máximo del archivo de log
-- `-z, --logfile_backups=NUM`: Número de backups en rotación
-- `-e, --loglevel=LEVEL`: Nivel de log (debug,info,warn,error,critical)
-- `-q, --childlogdir=DIRECTORY`: Directorio para logs de procesos hijo
-- `-t, --strip_ansi`: Eliminar códigos ANSI de la salida de procesos
-
-#### Control de Instancia:
-- `-j, --pidfile=FILENAME`: Archivo PID del daemon
-- `-i, --identifier=STR`: Identificador único de esta instancia
-
-#### Requisitos del Sistema:
-- `-a, --minfds=NUM`: Número mínimo de descriptores de archivo para iniciar
-- `-p, --minprocs=NUM`: Número mínimo de procesos disponibles para iniciar
-
-#### Información:
-- `-h, --help`: Mostrar ayuda completa
-- `-v, --version`: Mostrar versión del programa
-
-### Uso Básico
-
-```bash
-# Ejecutar con configuración básica
-sudo ./taskmasterd -c /etc/taskmaster/taskmaster.conf
-
-# Ejecutar en primer plano (desarrollo/debug)
-./taskmasterd -c config.conf -n -e debug
-
-# Ejecutar como usuario específico
-sudo ./taskmasterd -c config.conf -u user
-
-# Configuración completa de logging
-./taskmasterd -c config.conf -l /var/log/taskmaster/daemon.log -y 10MB -z 5 -e info -q /var/log/taskmaster/children/
+```
+taskmasterd [-c FICHERO] [-n] [-s] [-u USUARIO] [-m UMASK] [-d DIR] [-l LOG] [-y BYTES] [-z NUM]
+            [-e NIVEL] [-j PIDFILE] [-i ID] [-q DIR] [-k] [-a NUM] [-t] [-p NUM] [-h] [-v]
 ```
 
-### Gestión del Daemon
+| Opción | Descripción |
+|---|---|
+| `-c, --configuration` | Fichero de configuración |
+| `-n, --nodaemon` | En primer plano |
+| `-s, --silent` | Sin logs por stdout (en primer plano) |
+| `-u, --user` | Usuario al que cambiar si arranca como root (nombre o uid) |
+| `-m, --umask` | Umask del daemon y de sus procesos |
+| `-d, --directory` | Directorio de trabajo |
+| `-l, --logfile` / `-y, --logfile_maxbytes` / `-z, --logfile_backups` | Log del daemon y su rotación |
+| `-e, --loglevel` | `debug`, `info`, `warning`, `error`, `critical` |
+| `-j, --pidfile` | Pidfile (también sirve de bloqueo: una sola instancia) |
+| `-i, --identifier` | Nombre de esta instancia |
+| `-q, --childlogdir` | Carpeta de los logs `AUTO` de los procesos |
+| `-k, --nocleanup` | Se acepta por compatibilidad con supervisor (los logs `AUTO` tienen nombre fijo y se reutilizan) |
+| `-a, --minfds` / `-p, --minprocs` | Mínimo de descriptores / procesos (los sube si puede) |
+| `-t, --strip_ansi` | Quita los códigos ANSI de los logs de los procesos |
 
-```bash
-# Verificar estado del daemon
-ps aux | grep taskmasterd
-cat /var/run/taskmasterd.pid
+Sin `-c` busca `taskmasterd.conf` en `../etc/`, `../`, `./`, `etc/`, `/etc/` y `/etc/taskmaster/`.
 
-# Recargar configuración (sin parar procesos no modificados)
-sudo kill -HUP $(cat /var/run/taskmasterd.pid)
+| Señal | Efecto |
+|---|---|
+| `SIGHUP` | Recarga la configuración |
+| `SIGTERM`, `SIGINT`, `SIGQUIT` | Para todos los procesos (por prioridad) y termina |
 
-# Parar daemon gracefully
-sudo kill -TERM $(cat /var/run/taskmasterd.pid)
+## 🖥️ taskmasterctl
 
-# Ver logs en tiempo real
-tail -f /var/log/taskmaster/daemon.log
+```
+taskmasterctl [-c FICHERO] [-s URL] [-u USUARIO] [-p CONTRASEÑA] [-i] [-e emacs|vi|dumb] [ACCIÓN [ARGUMENTOS...]]
 ```
 
-## 🖥️ Uso del Cliente (taskmasterctl)
+Sin acción abre la shell. Lee `[taskmasterctl]` de la configuración; si no existe, saca la dirección y las credenciales de `[unix_http_server]` o `[inet_http_server]`, así que con el mismo `taskmasterd.conf` basta.
 
-### Características del Shell Interactivo
+| Comando | Descripción |
+|---|---|
+| `status [nombre...]` | Estado de todos o de algunos procesos |
+| `start / stop / restart <nombre...\|all>` | Espera a que estén en marcha / parados |
+| `signal <señal> <nombre...\|all>` | Envía una señal (`HUP`, `USR1`, `9`...) |
+| `tail [-f] [-BYTES] <nombre> [stdout\|stderr]` | Última salida, `-f` para seguirla (`Ctrl+C` para parar) |
+| `maintail [-f] [-BYTES]` | Log del daemon |
+| `attach <nombre>` / `fg <nombre>` | Terminal conectado al proceso, `Ctrl+]` para soltarlo |
+| `events <nombre> [cantidad]` | Cambios de estado de un proceso |
+| `clear <nombre...\|all>` | Vacía los logs de procesos |
+| `avail` | Programas configurados |
+| `reload` / `update` | Recarga la configuración y muestra lo que cambió y los errores |
+| `pid [nombre...\|all]` | Pid del daemon o de procesos |
+| `shutdown` | Para todo y el daemon |
+| `version`, `open <url>`, `editor [modo]`, `history [n\|-c]`, `help [comando]`, `exit` | |
 
-- `Readline Personalizado`: Implementación propia
-- `Historial Completo`: Navegación, búsqueda y expansión de historial
-- `Modo Vi`: Edición de líneas con comandos `vi`
-- `Autocompletado`: Completado inteligente de comandos y nombres de programas
-- `Sintaxis Coloreada`: Resaltado visual de comandos
+Nombres: `programa` (todos sus procesos), `programa:proceso`, `grupo`, `grupo:*`, `proceso` o `all`.
 
-### Comandos Disponibles
+Claves de `[taskmasterctl]`: `serverurl` (`unix:///ruta` o `http://host:puerto`), `username`, `password`, `prompt`, `history_file` (por defecto `~/.taskmasterctl_history`), `editor`.
 
-```bash
-# Iniciar cliente interactivo
-./taskmasterctl
+## ⚙️ Configuración
 
-# Comandos dentro del shell:
-taskmaster> status                    # Ver estado de todos los programas
-taskmaster> status nginx              # Ver estado de programa específico
-taskmaster> start nginx               # Iniciar programa
-taskmaster> stop nginx                # Parar programa
-taskmaster> restart nginx             # Reiniciar programa
-taskmaster> reload                    # Recargar configuración del daemon
-taskmaster> shutdown                  # Parar el daemon completamente
-taskmaster> attach nginx:0            # Conectar a proceso específico
-taskmaster> detach                    # Desconectar de proceso actual
-taskmaster> tail nginx stderr         # Ver logs de proceso
-taskmaster> clear nginx               # Limpiar logs de proceso
-taskmaster> help                      # Mostrar ayuda
-taskmaster> quit                      # Salir del cliente
-```
+El formato es el de supervisor: `[taskmasterd]`, `[program:x]`, `[group:x]`, `[include]`, `[unix_http_server]`, `[inet_http_server]` y `[taskmasterctl]`. Los comentarios empiezan por `;` o `#`. Los valores admiten comillas, escapes y variables. Los errores se muestran con su línea: un programa con errores queda desactivado y el resto sigue funcionando.
 
-### Funciones Avanzadas
+### `[taskmasterd]`
 
-```bash
-# Attach a proceso específico (modo interactivo)
-taskmaster> attach webapp:2
-# Ahora estás conectado directamente al proceso
-# Ctrl+C para detach y volver al shell de taskmaster
+| Clave | Por defecto |
+|---|---|
+| `nodaemon`, `silent` | `false` |
+| `user` | no cambia |
+| `umask` | `022` |
+| `directory` | no cambia |
+| `logfile` | `taskmasterd.log` |
+| `logfile_maxbytes` / `logfile_backups` / `logfile_syslog` | `50MB` / `10` / `false` |
+| `loglevel` | `info` |
+| `pidfile` | `taskmasterd.pid` |
+| `identifier` | `taskmaster` |
+| `childlogdir` | carpeta temporal |
+| `strip_ansi`, `nocleanup` | `false` |
+| `minfds` / `minprocs` | `1024` / `200` |
+| `environment` | `CLAVE=valor, CLAVE2="valor"` para todos los procesos |
 
-# Ver logs en tiempo real
-taskmaster> tail -f nginx stdout
-taskmaster> tail -100 webapp stderr
+### `[program:nombre]`
 
-# Gestión granular
-taskmaster> start webapp:*            # Iniciar todos los procesos de webapp
-taskmaster> stop webapp:0 webapp:1    # Parar procesos específicos
-taskmaster> restart all               # Reiniciar todos los programas
-```
+| Clave | Por defecto | |
+|---|---|---|
+| `command` | (obligatorio) | Ruta u orden del `PATH`, con argumentos; admite globbing |
+| `process_name` | `${PROGRAM_NAME}_${PROCESS_NUM:02d}` | Con `numprocs > 1` debe usar `${PROCESS_NUM}` |
+| `numprocs` / `numprocs_start` | `1` / `0` | |
+| `priority` | `999` | Menor arranca antes y para después |
+| `autostart` | `true` | |
+| `startsecs` | `1` | Segundos en marcha para darlo por arrancado |
+| `startretries` | `3` | |
+| `autorestart` | `unexpected` | `true`, `false` o `unexpected` |
+| `exitcodes` | `0` | Códigos de salida esperados |
+| `stopsignal` | `TERM` | `TERM`, `HUP`, `INT`, `QUIT`, `KILL`, `USR1`, `USR2` |
+| `stopwaitsecs` | `10` | Después, `SIGKILL` |
+| `stopasgroup` / `killasgroup` | `false` | La señal va a todo el grupo de procesos |
+| `user` | no cambia | Solo posible como root |
+| `directory` | no cambia | |
+| `umask` | la del daemon | |
+| `tty_mode` | `false` | Pseudo-terminal (necesario para programas interactivos) |
+| `redirect_stderr` | `false` | |
+| `stdout_logfile` / `stderr_logfile` | `AUTO` | Ruta, `AUTO` (en `childlogdir`) o `none` |
+| `*_logfile_maxbytes` / `*_logfile_backups` / `*_logfile_syslog` | `50MB` / `10` / `false` | |
+| `environment` | | Puede usar `${PROCESS_NUM}` y las demás variables |
+| `serverurl` | `AUTO` | Se exporta como `TASKMASTER_SERVER_URL` |
 
-## ⚙️ Archivo de Configuración
+### Otras secciones
 
-El archivo de configuración utiliza sintaxis similar a supervisor
+| Sección | Claves |
+|---|---|
+| `[group:nombre]` | `programs` (separados por comas), `priority` |
+| `[include]` | `files` (globbing, relativo al fichero) |
+| `[unix_http_server]` | `file` (por defecto: socket en la carpeta temporal), `chmod` (`0700`), `chown`, `username`, `password` |
+| `[inet_http_server]` | `port` (`host:puerto`, obligatorio), `username`, `password` |
 
-### Parámetros de Configuración
+`password` puede ir en claro o como `{SHA}` seguido del SHA-1 en hexadecimal.
 
-#### Configuración de Taskmasterd
+### Ejemplo
 
-| Parámetro                   | Descripción                   | Valores                          | Por Defecto              |
-|-----------------------------|-------------------------------|----------------------------------|--------------------------|
-| `nodaemon`                  | Ejecutar en primer plano      | true/false                       | false                    |
-| `silent`                    | No mostrar logs en stdout     | true/false                       | false                    |
-| `user`                      | Usuario para ejecutar daemon  | string o UID                     | (usuario actual)         |
-| `umask`                     | Máscara de permisos           | octal                            | 022                      |
-| `directory`                 | Directorio de trabajo         | path                             | (directorio actual)      |
-| `logfile`                   | Archivo de log del daemon     | path/AUTO/NONE                   | AUTO                     |
-| `logfile_maxbytes`          | Tamaño máximo del log         | bytes (KB/MB)                    | 50MB                     |
-| `logfile_backups`           | Número de backups de log      | int                              | 10                       |
-| `loglevel`                  | Nivel de logging              | debug/info/warn/error/critical   | info                     |
-| `pidfile`                   | Archivo PID del daemon        | path/AUTO                        | AUTO                     |
-| `identifier`                | Identificador de instancia    | string                           | taskmaster               |
-| `childlogdir`               | Directorio logs de procesos   | path/AUTO                        | AUTO                     |
-| `strip_ansi`                | Eliminar códigos ANSI         | true/false                       | false                    |
-| `nocleanup`                 | No limpiar al iniciar         | true/false                       | false                    |
-| `minfds`                    | Descriptores mínimos          | int                              | 1024                     |
-| `minprocs`                  | Procesos mínimos disponibles  | int                              | 200                      |
-| `environment`               | Variables de entorno globales | KEY=Value                        | (vacío)                  |
-|
-
-#### Configuración de Programa
-
-| Parámetro                   | Descripción                   | Valores                          | Por Defecto              |
-|-----------------------------|-------------------------------|----------------------------------|--------------------------|
-| `command`                   | Comando a ejecutar            | string                           | (requerido)              |
-| `numprocs`                  | Número de procesos a mantener | int                              | 1                        |
-| `process_name`              | Patrón de nombres de proceso  | string                           | $PROGRAM_NAME            |
-| `directory`                 | Directorio de trabajo         | path                             | /                        |
-| `umask`                     | Máscara de permisos           | octal                            | 022                      |
-| `user`                      | Usuario para ejecutar         | string                           | (usuario actual)         |
-| `autostart`                 | Iniciar automáticamente       | bool                             | true                     |
-| `autorestart`               | Política de reinicio          | true/false/unexpected            | unexpected               |
-| `exitcodes`                 | Códigos de salida esperados   | lista                            | 0                        |
-| `startretries`              | Intentos de inicio            | int                              | 3                        |
-| `starttime`                 | Tiempo mínimo ejecutándose    | segundos                         | 1                        |
-| `stopsignal`                | Señal para parar gracefully   | TERM/HUP/INT/QUIT/KILL/USR1/USR2 | TERM                     |
-| `stoptime`                  | Tiempo antes de SIGKILL       | segundos                         | 10                       |
-| `priority`                  | Prioridad de inicio/parada    | int                              | 999                      |
-| `stdout_logfile`            | Archivo de log para stdout    | path/AUTO/NONE                   | AUTO                     |
-| `stderr_logfile`            | Archivo de log para stderr    | path/AUTO/NONE                   | AUTO                     |
-| `stdout_logfile_maxbytes`   | Tamaño máximo stdout          | bytes  (KB/MB)                   | 50MB                     |
-| `stderr_logfile_maxbytes`   | Tamaño máximo stderr          | bytes  (KB/MB)                   | 50MB                     |
-| `stdout_logfile_backups`    | Backups stdout                | int                              | 10                       |
-| `stderr_logfile_backups`    | Backups stderr                | int                              | 10                       |
-| `environment`               | Variables de entorno globales | KEY=Value                        | (vacío)                  |
-|
-
-#### Configuración de Grupo
-
-| Parámetro                   | Descripción                   | Valores                          | Por Defecto              |
-|-----------------------------|-------------------------------|----------------------------------|--------------------------|
-| `programs`                  | Lista de programas del grupo  | lista                            | (requerido)              |
-| `priority`                  | Prioridad de inicio del grupo | int                              | 999                      |
-|
-
-#### Configuración del servidor UNIX
-
-| Parámetro                   | Descripción                   | Valores                          | Por Defecto              |
-|-----------------------------|-------------------------------|----------------------------------|--------------------------|
-| `file`                      | Ruta del socket UNIX          | path                             | /var/run/taskmaster.sock |
-| `chmod`                     | Permisos del socket           | octal                            | 0700                     |
-| `chown`                     | Propietario del socket        | user:group                       | root:root                |
-|
-
-#### Configuración del servidor INET
-
-| Parámetro                   | Descripción                   | Valores                          | Por Defecto              |
-|-----------------------------|-------------------------------|----------------------------------|--------------------------|
-| `port`                      | Host/IP y puerto de escucha   | host:port o *:port               | *:9001                   |
-| `username`                  | Usuario para autenticación    | string                           | (sin auth)               |
-| `password`                  | Contraseña para autenticación | string                           | (sin auth)               |
-|
-
-### Ejemplo de archivo de configuración
-
-```yaml
-# Configuración global del servidor
+```ini
 [taskmasterd]
-nodaemon=false
-silent=false
-user=1000
-umask=077
-directory=.
-logfile=logfile.log
-logfile_maxbytes=50MB
-logfile_backups=1000
-logfile_syslog=false
-loglevel=debug
-pidfile=pidfile.pid
-identifier=taskmaster
-childlogdir=.
-strip_ansi=true
-nocleanup=false
-minfds=512
-minprocs=100
-environment=VAR1=VALUE1, VAR2="VALUE2 with variable \$USER = $USER"
+logfile=/var/log/taskmaster/taskmasterd.log
+pidfile=/run/taskmasterd.pid
+childlogdir=/var/log/taskmaster
+user=taskmaster
 
-# Definición de programas
-[program:date]
-command=date
-process_name=${PROCESS_NAME}_${PROCESS_NUM:*02d}
-numprocs=3
-directory=$HERE
-tty_mode=false
-umask=077
-priority=500
-autostart=true
-autorestart=unexpected
-startsecs=5
-startretries=5
-exitcodes=0
-stopsignal=TERM
-stopwaitsecs=10
-stopasgroup=true
-killasgroup=true
-user=root
-redirect_stderr=false
-stdout_logfile=$HOME/${PROCESS_NAME}_${PROCESS_NUM:*02d}_stdout.log
-stdout_logfile_maxbytes=1MB
-stdout_logfile_backups=10
-stdout_logfile_syslog=true
-stderr_logfile=~/${PROCESS_NAME}_${PROCESS_NUM:*02d}_stderr.log
-stderr_logfile_maxbytes=1MB
-stderr_logfile_backups=10
-stderr_logfile_syslog=false
-environment=VAR1='VALUE1 with spaces', VAR2=VALUE2\ with \ spaces
-serverurl=unix://~/taskmaster.sock
-
-[program:nginx]
-command=/usr/local/bin/nginx -c /etc/nginx/test.conf
-numprocs=1
-directory=/tmp
-umask=022
-autostart=true
-autorestart=unexpected
-exitcodes=0,2
-startretries=3
-starttime=5
-stopsignal=TERM
-stoptime=10
-stdout_logfile=/var/log/nginx/stdout.log
-stderr_logfile=/var/log/nginx/stderr.log
-environment=STARTED_BY="taskmaster",ANSWER="42",PATH="/usr/bin:${PATH}"
-user=nginx
-priority=999
-
-# Definición de grupos
-[group:mygroup]
-programs=date, nginx
-priority=999
-
-# Configuración de conectividad
 [unix_http_server]
-file=/var/run/taskmaster.sock
-chmod=0700
-chown=taskmaster:taskmaster
+file=/run/taskmaster.sock
 
 [inet_http_server]
 port=127.0.0.1:9001
 username=admin
-password=secret
+password={SHA}e5e9fa1ba31ecd1ae84f75caaa474f3a663f05f4
+
+[program:web]
+command=/usr/bin/python3 -m http.server 80${PROCESS_NUM:02d}
+process_name=web_${PROCESS_NUM:02d}
+numprocs=3
+directory=/srv/www
+environment=PORT=80${PROCESS_NUM:02d}, MODE=production
+autorestart=true
+stopsignal=INT
+
+[group:site]
+programs=web
 ```
 
 ## 🔤 Variables
 
-El sistema de variables de Taskmaster permite una configuración dinámica y flexible mediante expansión de variables con sintaxis avanzada. Soporta valores por defecto, manipulación de cadenas, formateo numérico y variables de configuración
+Se expanden en todos los valores: el entorno del daemon más las variables de abajo.
 
-#### Valores por Defecto
+| Sintaxis | Resultado |
+|---|---|
+| `$VAR`, `${VAR}` | Valor |
+| `${VAR:-defecto}` / `${VAR:+valor}` | Defecto si está vacía / valor si no lo está |
+| `${#VAR}` | Longitud |
+| `${VAR:inicio}`, `${VAR:inicio:long}`, `${VAR: -n}`, `${VAR: -n:long}` | Subcadena |
+| `${VAR:^}`, `${VAR:^^}`, `${VAR:,}`, `${VAR:,,}` | Mayúsculas / minúsculas (primera letra o todo) |
+| `${VAR:~}` | Nombre de fichero (lo que va tras la última `/`) |
+| `${VAR:02d}`, `${VAR:5d}`, `${VAR:x}`, `${VAR:X}`, `${VAR:#x}`, `${VAR:o}` | Formatos numéricos |
 
-| Sintaxis                    | Descripción                                                     | Ejemplo             |
-|-----------------------------|-----------------------------------------------------------------|---------------------|
-| `${VAR  :-default}`         | Si `VAR` no está definida o está vacía, devuelve `default`      | ${PORT:-8080}       |
-| `${VAR  :+default}`         | Si `VAR` está definida y no está vacía, devuelve `default`      | ${DEBUG:+--verbose} |
-|
+| Variables de configuración | |
+|---|---|
+| `HERE` | Carpeta del fichero de configuración |
+| `HOST_NAME` | Nombre del equipo |
+| `PROGRAM_NAME`, `GROUP_NAME`, `GROUP_NAMES`, `NUMPROCS`, `PROCESS_NUM` | Del programa que se está leyendo |
 
-#### Manipulación de Cadenas
+Cada proceso recibe `TASKMASTER_ENABLED`, `TASKMASTER_PROCESS_NAME` y `TASKMASTER_SERVER_URL`, y `TASKMASTER_GROUP_NAME` / `TASKMASTER_GROUP_NAMES` si pertenece a un grupo.
 
-| Sintaxis                    | Descripción                                                     | Ejemplo             |
-|-----------------------------|-----------------------------------------------------------------|---------------------|
-| `${VAR  :offset}`           | Desde posición `offset` hasta el final                          | ${HOST:2}           |
-| `${VAR  :offset:len}`       | Desde posición `offset`, toma `len` caracteres                  | ${HOST:0:3}         |
-| `${VAR  : -offset}`         | Desde `offset` caracteres desde el final hasta el final         | ${HOST: -2}         |
-| `${VAR  : -offset:len}`     | Desde `offset` caracteres desde el final, toma `len` caracteres | ${HOST: -2:3}       |
-| `${VAR  :^}`                | Convertir primera letra a mayúsculas                            | ${USER:^}           |
-| `${VAR  :^^}`               | Convertir todo a mayúsculas                                     | ${USER:^^}          |
-| `${VAR  :,}`                | Convertir primera letra a minúsculas                            | ${USER:,}           |
-| `${VAR  :,,}`               | Convertir todo a minúsculas                                     | ${USER:,,}          |
-| `${VAR  :~}`                | Elimina desde el inicio hasta la última / (solo nombre archivo) | ${USER:~~}          |
-|
+## 🌐 API HTTP
 
-#### Formateo Numérico
+El daemon y el cliente hablan HTTP/1.1 + JSON; la web usa la misma API. Autenticación: `Basic` o la cookie de sesión de `/api/login`.
 
-| Sintaxis                    | Descripción                                                     | Ejemplo             |
-|-----------------------------|-----------------------------------------------------------------|---------------------|
-| `${#VAR  }`                 | Longitud de la variable                                         | ${#PROCESS_NUM}     |
-| `${VAR  :d}`                | Entero decimal con signo                                        | ${PROCESS_NUM:*d}   |
-| `${VAR  :02d}`              | Entero con ceros a la izquierda                                 | ${PROCESS_NUM:*02d} |
-| `${VAR  :x}`                | Hexadecimal minúsculas                                          | ${PORT:*x}          |
-| `${VAR  :X}`                | Hexadecimal mayúsculas                                          | ${PORT:*X}          |
-| `${VAR  :#x}`               | Hexadecimal minúsculas (precedido de 0x)                        | ${PORT:*#x}         |
-| `${VAR  :#X}`               | Hexadecimal mayúsculas (precedido de 0X)                        | ${PORT:*#X}         |
-| `${VAR  :o}`                | Octal                                                           | ${UMASK:*o}         |    
-|
+| Método | Ruta | |
+|---|---|---|
+| `GET` | `/api/status[?target=x]` | Procesos y su estado |
+| `POST` | `/api/start`, `/api/stop`, `/api/restart` | `{"targets": [...], "wait": true}` |
+| `POST` | `/api/signal` | `{"targets": [...], "signal": "HUP"}` |
+| `POST` | `/api/clear`, `/api/reload`, `/api/shutdown` | |
+| `GET` | `/api/tail?name=x&stream=stdout&follow=1` | Por trozos mientras sigue |
+| `GET` | `/api/maintail?follow=1` | |
+| `GET` | `/api/attach?name=x` | WebSocket: los frames binarios son el terminal |
+| `GET` | `/api/history?name=x`, `/api/programs`, `/api/version`, `/api/pid` | |
+| `POST` | `/api/login`, `/api/logout` | Sesión de la web |
 
-#### Variables de Taskmaster
-
-| Sintaxis                    | Descripción                                                                           |
-|-----------------------------|---------------------------------------------------------------------------------------|
-| `TASKMASTER_ENABLED`        | Flag indicando que el proceso está bajo control de Taskmaster                         |
-| `TASKMASTER_PROCESS_NAME`   | Nombre del proceso especificado en el archivo de configuración                        |
-| `TASKMASTER_GROUP_NAME`     | Nombre del grupo al que pertenece el proceso                                          |
-| `TASKMASTER_SERVER_URL`     | URL del servidor interno                                                              |
-|
-
-#### Variables de Configuración
-
-| Variable                    | Descripción                                                                           |
-|-----------------------------|---------------------------------------------------------------------------------------|
-| `HERE`                      | Directorio del archivo de configuración                                               |
-| `HOST_NAME`                 | Nombre del host del sistema                                                           |
-| `GROUP_NAME`                | Nombre del grupo actual                                                               |
-| `PROGRAM_NAME`              | Nombre del programa                                                                   |
-| `NUMPROCS`                  | Número total de procesos                                                              |
-| `PROCESS_NUM`               | Número de proceso (0, 1, 2...)                                                        |
-|
-
-## 🧪 Testing
-
-### Pruebas Básicas del Daemon
+## 🧪 Pruebas
 
 ```bash
-# Test de inicio básico
-./taskmasterd -c test.conf -n -e debug
-
-# Test de configuración inválida
-./taskmasterd -c invalid.conf -n
-
-# Test de privilege de-escalation
-sudo ./taskmasterd -c test.conf -u nobody -n
-
-# Test de archivos de lock
-./taskmasterd -c test.conf
-./taskmasterd -c test.conf  # Debería fallar
+make test                          # python3 tests/run.py
+python3 tests/run.py shell api     # solo algunas suites
+python3 tests/run.py -k reload     # solo las pruebas cuyo nombre contiene 'reload'
+python3 tests/run.py --valgrind    # daemon y cliente bajo valgrind (errores y fugas hacen fallar la prueba)
 ```
 
-### Pruebas de Control de Procesos
-
-```bash
-# Crear configuración de prueba con programa simple
-cat > test.conf << EOF
-[program:test]
-command=/bin/sleep 30
-numprocs=2
-autostart=true
-autorestart=true
-EOF
-
-# Ejecutar daemon y cliente
-./taskmasterd -c test.conf -n
-./taskmasterctl
-
-# En el cliente:
-taskmaster> status
-taskmaster> stop test:0
-taskmaster> start test:0
-taskmaster> restart test
-```
-
-### Pruebas de Variables
-
-```bash
-# Configuración con variables complejas
-cat > vars.conf << EOF
-[program:webapp]
-command=/usr/bin/webapp --port=800${PROCESS_NUM:*02d} --name=${PROGRAM_NAME}_${PROCESS_NUM}
-environment=LOG_LEVEL="${LOG_LEVEL:-info}", WORKER_NAME="${USER:*upper}_${PROCESS_NUM:*02d}", CONFIG_PATH="${HERE}/config"
-numprocs=3
-EOF
-
-# Test de expansión de variables
-LOG_LEVEL=debug ./taskmasterd -c vars.conf -n
-```
-
-### Pruebas de Logging y Rotación
-
-```bash
-# Test de rotación de logs
-./taskmasterd -c test.conf -l /tmp/daemon.log -y 1KB -z 3 -n
-
-# Generar logs hasta rotación
-./taskmasterctl << EOF
-status
-tail test:0 stdout
-tail test:1 stderr
-EOF
-```
-
-### Pruebas de Attach/Detach
-
-```bash
-# Configuración con programa interactivo
-cat > interactive.conf << EOF
-[program:shell]
-command=/bin/bash
-numprocs=1
-autostart=true
-stdout_logfile=NONE
-stderr_logfile=NONE
-EOF
-
-# Test de attach
-./taskmasterd -c interactive.conf -n
-./taskmasterctl
-
-# En el cliente:
-taskmaster> attach shell:0
-# Ahora estás en bash interactivo
-# Ctrl+C para detach
-```
-
-### Pruebas de Conexión Remota
-
-```bash
-# Configuración con servidor inet
-cat > inet.conf << EOF
-[inet_http_server]
-port=127.0.0.1:9001
-
-[program:test]
-command=/bin/echo "Hello World"
-EOF
-
-# Conectar desde cliente remoto
-./taskmasterctl -s http://127.0.0.1:9001
-```
-
-## 📝 Ejemplos de Log
-
-```bash
-2024-08-28 10:30:15,123 INFO     taskmasterd started with pid 12345
-2024-08-28 10:30:15,124 INFO     spawned: 'nginx' with pid 12346
-2024-08-28 10:30:15,125 INFO     spawned: 'webapp_00' with pid 12347
-2024-08-28 10:30:15,126 INFO     spawned: 'webapp_01' with pid 12348
-2024-08-28 10:30:20,130 INFO     success: nginx entered RUNNING state, process has stayed up for > than 5 seconds (startsecs)
-2024-08-28 10:30:20,131 INFO     success: webapp_00 entered RUNNING state, process has stayed up for > than 3 seconds (startsecs)
-2024-08-28 10:30:25,135 WARN     webapp_01 process terminated unexpectedly (exit code 1)
-2024-08-28 10:30:25,136 INFO     spawned: 'webapp_01' with pid 12350
-2024-08-28 10:30:28,140 INFO     success: webapp_01 entered RUNNING state, process has stayed up for > than 3 seconds (startsecs)
-2024-08-28 10:31:15,200 INFO     received SIGHUP indicating configuration reload
-2024-08-28 10:31:15,201 INFO     configuration reloaded successfully
-2024-08-28 10:31:15,202 INFO     stopped: nginx (exit status 0)
-2024-08-28 10:31:15,203 INFO     spawned: 'nginx' with pid 12355
-2024-08-28 10:31:20,210 INFO     success: nginx entered RUNNING state
-```
-
-## 🏗️ Arquitectura Técnica
-
-### Estructura del Daemon
-- `Daemonización`: Fork doble para independencia completa del terminal
-- `Control de Instancia`: Archivos PID y lock para evitar múltiples instancias
-- `Gestión de Señales`: Manejo completo de `SIGHUP`, `SIGTERM`, `SIGINT`, `SIGCHLD`
-- `Privilege De-Escalation`: Cambio seguro de usuario después del inicio
-
-### Sistema de Procesos
-- `Supervisión`: Monitoreo continuo del estado de procesos hijo
-- `Reinicio Inteligente`: Políticas configurables de reinicio automático
-- `Timeout Control`: Gestión de tiempos de inicio y parada
-- `Control de Recursos`: Verificación de descriptores y procesos disponibles
-
-### Sistema de Comunicación
-- `UNIX Sockets`: Comunicación local de alta velocidad
-- `INET Sockets`: Acceso remoto con autenticación
-- `Protocolo Propio`: Mensajes estructurados para comunicación cliente-daemon
-- `Attach/Detach`: Multiplexación de I/O para acceso directo a procesos
-
-### Parser de Configuración
-- `Sintaxis Supervisor`: Compatibilidad con configuraciones existentes
-- `Variables Dinámicas`: Expansión avanzada con modificadores
-- `Validación`: Verificación completa de sintaxis y semántica
-- `Recarga en Caliente`: Actualización sin interrumpir servicios estables
-
-### Sistema de Logging
-- `Rotación Automática`: Basada en tamaño y número de archivos
-- `Múltiples Niveles`: DEBUG, INFO, WARN, ERROR, CRITICAL
-- `Syslog Integration`: Envío opcional a sistema `syslog`
-- `Logs por Proceso`: Separación de `stdout`/`stderr` por proceso
+64 pruebas en seis suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`). Cada una arranca su propio daemon en una carpeta temporal, así que van en paralelo (`-j N`). La shell interactiva se prueba en un pseudo-terminal: completado, historial, `Ctrl+R`, `tail -f` con `Ctrl+C`, attach y `Ctrl+]`, modo vi. Solo hace falta la librería estándar de Python.
 
 ## 📄 Licencia
 
@@ -585,6 +279,6 @@ Este proyecto está licenciado bajo la WTFPL – [Do What the Fuck You Want to P
 
 **📋 Desarrollado como parte del curriculum de 42 School 📋**
 
-*"Because processes need a reliable babysitter"*
+"*Porque los procesos necesitan una niñera de confianza"*
 
 </div>
