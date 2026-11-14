@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taskmaster</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23268bd2'/%3E%3Cpath d='M4 4h8v2H9v6H7V6H4z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js"></script>
+<style>
+	:root {
+		--bg: #f6f7f9;
+		--surface: #ffffff;
+		--surface-2: #eef0f3;
+		--border: #d9dde3;
+		--text: #1d232b;
+		--muted: #66707c;
+		--accent: #1f6fc5;
+		--accent-text: #ffffff;
+		--ok: #1a7f37;
+		--warn: #9a6700;
+		--bad: #c62828;
+		--idle: #6e7781;
+		--ok-bg: #dafbe1;
+		--warn-bg: #fff3c4;
+		--bad-bg: #ffe0e0;
+		--idle-bg: #eaeef2;
+		--term-bg: #11151a;
+		--term-fg: #d8dee6;
+		--shadow: 0 6px 24px rgba(15, 23, 42, .14);
+		--mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+		--sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+		color-scheme: light;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--bg: #0f1216;
+			--surface: #171b21;
+			--surface-2: #1f252d;
+			--border: #2c333d;
+			--text: #e3e7ec;
+			--muted: #8b95a1;
+			--accent: #4c9be8;
+			--accent-text: #0b1220;
+			--ok: #3fb950;
+			--warn: #d29922;
+			--bad: #f85149;
+			--idle: #8b949e;
+			--ok-bg: #12301b;
+			--warn-bg: #3a2d0b;
+			--bad-bg: #3d1414;
+			--idle-bg: #232a33;
+			--term-bg: #0b0e12;
+			--shadow: 0 6px 24px rgba(0, 0, 0, .5);
+			color-scheme: dark;
+		}
+	}
+
+	* { box-sizing: border-box; }
+	html, body { height: 100%; }
+	body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); display: flex; flex-direction: column; }
+	button, input, select { font: inherit; color: inherit; }
+	[hidden] { display: none !important; }
+
+	/* Header */
+	header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+	.brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+	.brand svg { width: 20px; height: 20px; }
+	.meta { color: var(--muted); font-size: 12.5px; }
+	.spacer { flex: 1; }
+	.conn { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+	.conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+	.conn.down::before { background: var(--bad); }
+
+	/* Buttons */
+	.btn { border: 1px solid var(--border); background: var(--surface); padding: 5px 11px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+	.btn:hover:not(:disabled) { background: var(--surface-2); }
+	.btn:disabled { opacity: .45; cursor: default; }
+	.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+	.btn.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+	.btn.danger { color: var(--bad); }
+	.btn.sm { padding: 2px 8px; font-size: 12.5px; }
+	.btn.busy { position: relative; color: transparent !important; }
+	.btn.busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 12px; height: 12px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+	@keyframes spin { to { transform: rotate(360deg); } }
+
+	/* Layout */
+	main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+	.list { flex: 1 1 auto; overflow: auto; padding: 12px 16px; min-height: 120px; }
+	.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+	.toolbar input[type=search] { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); min-width: 200px; }
+	.summary { color: var(--muted); font-size: 12.5px; }
+
+	/* Table */
+	.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; }
+	table { width: 100%; border-collapse: collapse; }
+	th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+	th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; background: var(--surface-2); }
+	tr:last-child td { border-bottom: 0; }
+	tr.group td { background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; padding: 4px 10px; }
+	td.check, th.check { width: 32px; }
+	td.name { font-family: var(--mono); font-size: 13px; }
+	td.name small { display: block; color: var(--muted); font-family: var(--sans); font-size: 11.5px; }
+	td.desc { color: var(--muted); font-size: 13px; }
+	td.actions { white-space: nowrap; text-align: right; }
+	td.actions .btn { margin-left: 3px; }
+	.empty { padding: 28px; text-align: center; color: var(--muted); }
+
+	.state { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .03em; }
+	.st-ok { color: var(--ok); background: var(--ok-bg); }
+	.st-warn { color: var(--warn); background: var(--warn-bg); }
+	.st-bad { color: var(--bad); background: var(--bad-bg); }
+	.st-idle { color: var(--idle); background: var(--idle-bg); }
+
+	/* Menu */
+	.menu { position: fixed; z-index: 30; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; min-width: 170px; }
+	.menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+	.menu button:hover { background: var(--surface-2); }
+	.menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+
+	/* Panel */
+	.resizer { height: 6px; cursor: ns-resize; background: var(--border); flex: 0 0 auto; }
+	.panel { flex: 0 0 auto; height: 42vh; min-height: 140px; display: flex; flex-direction: column; background: var(--surface); }
+	.tabs { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); overflow-x: auto; flex: 0 0 auto; }
+	.tab { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-right: 1px solid var(--border); cursor: pointer; color: var(--muted); font-size: 13px; white-space: nowrap; }
+	.tab.active { color: var(--text); background: var(--bg); box-shadow: inset 0 -2px 0 var(--accent); }
+	.tab .x { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0 5px; border-radius: 4px; font-size: 15px; line-height: 1; }
+	.tab .x:hover { background: var(--surface-2); color: var(--text); }
+	.views { flex: 1; min-height: 0; position: relative; }
+	.view { position: absolute; inset: 0; display: flex; flex-direction: column; }
+	.view-bar { display: flex; align-items: center; gap: 10px; padding: 4px 10px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+	.view-bar label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+	pre.log { margin: 0; flex: 1; overflow: auto; padding: 8px 12px; font: 12.5px/1.4 var(--mono); background: var(--term-bg); color: var(--term-fg); white-space: pre-wrap; word-break: break-all; }
+	.term { flex: 1; min-height: 0; background: var(--term-bg); padding: 4px 0 0 6px; }
+	table.events td { font-size: 13px; }
+
+	/* Overlays */
+	.overlay { position: fixed; inset: 0; z-index: 40; background: rgba(10, 14, 20, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+	.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); padding: 22px; width: 100%; max-width: 380px; }
+	.card.wide { max-width: 640px; max-height: 80vh; overflow: auto; }
+	.card h2 { margin: 0 0 14px; font-size: 17px; }
+	.card label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
+	.card input, .card select { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+	.card .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+	.card .error { color: var(--bad); font-size: 13px; min-height: 18px; margin-top: 8px; }
+	.card ul { padding-left: 18px; margin: 6px 0; }
+	.card li { font-size: 13px; }
+	.card code { font-family: var(--mono); font-size: 12.5px; }
+	.card p { margin: 6px 0; }
+
+	/* Toasts */
+	.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+	.toast { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 6px; padding: 8px 12px; box-shadow: var(--shadow); font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+	.toast.ok { border-left-color: var(--ok); }
+	.toast.bad { border-left-color: var(--bad); }
+
+	@media (max-width: 640px) {
+		header { padding: 8px 12px; }
+		.list { padding: 10px 12px; }
+		td.desc, th.desc { display: none; }
+		.toolbar input[type=search] { min-width: 0; flex: 1 1 100%; }
+		th, td { padding: 6px 8px; }
+		td.actions { white-space: normal; }
+		td.actions .btn { margin: 2px 0 2px 3px; }
+	}
+</style>
+</head>
+<body>
+
+<header>
+	<div class="brand">
+		<svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="var(--accent)"/><path d="M4 4h8v2H9v6H7V6H4z" fill="var(--accent-text)"/></svg>
+		Taskmaster
+	</div>
+	<span class="meta" id="meta"></span>
+	<span class="spacer"></span>
+	<span class="conn" id="conn">connected</span>
+	<button class="btn" id="btn-log" title="Follow the log of taskmasterd">Daemon log</button>
+	<button class="btn" id="btn-reload" title="Reread the configuration (like SIGHUP)">Reload</button>
+	<button class="btn danger" id="btn-shutdown">Shutdown</button>
+	<button class="btn" id="btn-logout" hidden>Log out</button>
+</header>
+
+<main>
+	<section class="list">
+		<div class="toolbar">
+			<input type="search" id="filter" placeholder="Filter by name, group or state" aria-label="Filter">
+			<button class="btn" data-bulk="start">Start</button>
+			<button class="btn" data-bulk="stop">Stop</button>
+			<button class="btn" data-bulk="restart">Restart</button>
+			<span class="summary" id="selection"></span>
+			<span class="spacer"></span>
+			<span class="summary" id="summary"></span>
+		</div>
+		<div class="table-wrap">
+			<table>
+				<thead>
+					<tr>
+						<th class="check"><input type="checkbox" id="check-all" aria-label="Select all"></th>
+						<th>Name</th>
+						<th>State</th>
+						<th class="desc">Description</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody id="rows"></tbody>
+			</table>
+			<div class="empty" id="empty" hidden>No processes</div>
+		</div>
+	</section>
+	<div class="resizer" id="resizer" hidden></div>
+	<section class="panel" id="panel" hidden>
+		<div class="tabs" id="tabs"></div>
+		<div class="views" id="views"></div>
+	</section>
+</main>
+
+<div class="overlay" id="login" hidden>
+	<form class="card" id="login-form" autocomplete="on">
+		<h2>Taskmaster</h2>
+		<label for="username">Username</label>
+		<input id="username" name="username" autocomplete="username" required>
+		<label for="password">Password</label>
+		<input id="password" name="password" type="password" autocomplete="current-password">
+		<div class="error" id="login-error"></div>
+		<div class="row"><button class="btn primary" type="submit">Log in</button></div>
+	</form>
+</div>
+
+<div class="overlay" id="dialog" hidden>
+	<div class="card" id="dialog-card"></div>
+</div>
+
+<div class="overlay" id="stopped" hidden>
+	<div class="card"><h2>taskmasterd is not running</h2><p class="meta">The page will reconnect when it is back.</p></div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+
+const $ = (id) => document.getElementById(id);
+
+function h(tag, attrs, ...children) {
+	const el = document.createElement(tag);
+	for (const [key, value] of Object.entries(attrs || {})) {
+		if (value === undefined || value === null || value === false) continue;
+		if (key.startsWith("on"))	el.addEventListener(key.slice(2), value);
+		else if (key === "class")	el.className = value;
+		else						el.setAttribute(key, value === true ? "" : value);
+	}
+	for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) el.append(child);
+	return el;
+}
+
+const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>]/g;
+const strip = (text) => text.replace(ANSI, "");
+
+function toast(text, kind) {
+	const el = h("div", { class: "toast " + (kind || "") }, text);
+	$("toasts").append(el);
+	setTimeout(() => el.remove(), kind === "bad" ? 9000 : 4500);
+}
+
+class AuthError extends Error {}
+
+async function api(method, path, body) {
+	const options = { method, credentials: "same-origin", headers: {} };
+	if (body !== undefined) { options.headers["Content-Type"] = "application/json"; options.body = JSON.stringify(body); }
+
+	const response = await fetch(path, options);
+	let data = null;
+	try { data = await response.json(); } catch (e) {}
+
+	if (response.status === 401 && path !== "/api/login") { needLogin(); throw new AuthError("authentication required"); }
+	if (!response.ok) throw new Error((data && data.error) || response.status + " " + response.statusText);
+	return data;
+}
+
+// Reads a chunked response (tail -f) until it ends or is aborted
+async function stream(path, onText, signal) {
+	const response = await fetch(path, { credentials: "same-origin", signal });
+	if (response.status === 401) { needLogin(); throw new AuthError("authentication required"); }
+	if (!response.ok) {
+		let message = response.status + " " + response.statusText;
+		try { message = (await response.json()).error || message; } catch (e) {}
+		throw new Error(message);
+	}
+
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder();
+	for (;;) {
+		const { value, done } = await reader.read();
+		if (done) break;
+		onText(decoder.decode(value, { stream: true }));
+	}
+}
+
+const target = (proc) => proc.program + ":" + proc.name;
+
+function stateClass(state) {
+	switch (state) {
+		case "RUNNING":										return "st-ok";
+		case "STARTING": case "STOPPING": case "BACKOFF":	return "st-warn";
+		case "FATAL": case "UNKNOWN":						return "st-bad";
+		default:											return "st-idle";
+	}
+}
+
+const canStart = (state) => !["RUNNING", "STARTING", "STOPPING"].includes(state);
+const canStop = (state) => ["RUNNING", "STARTING", "BACKOFF"].includes(state);
+
+// ─── State ─────────────────────────────────────────────────────────────────
+
+const app = {
+	processes: [],
+	byTarget: new Map(),
+	rows: new Map(),
+	selected: new Set(),
+	busy: new Set(),
+	views: [],
+	active: null,
+	polling: false,
+	timer: null,
+	authRequired: false,
+	down: false,
+};
+
+// ─── Login ─────────────────────────────────────────────────────────────────
+
+function needLogin() {
+	if (!$("login").hidden) return;
+	stopPolling();
+	closeAllViews();
+	$("login").hidden = false;
+	$("login-error").textContent = "";
+	$("username").focus();
+}
+
+$("login-form").addEventListener("submit", async (event) => {
+	event.preventDefault();
+	$("login-error").textContent = "";
+	try {
+		await api("POST", "/api/login", { username: $("username").value, password: $("password").value });
+		$("password").value = "";
+		$("login").hidden = true;
+		app.authRequired = true;
+		start();
+	} catch (e) {
+		$("login-error").textContent = e.message;
+	}
+});
+
+$("btn-logout").addEventListener("click", async () => {
+	try { await api("POST", "/api/logout"); } catch (e) {}
+	needLogin();
+});
+
+// ─── Status ────────────────────────────────────────────────────────────────
+
+async function loadVersion() {
+	try {
+		const version = await api("GET", "/api/version");
+		$("meta").textContent = version.identifier + " · v" + version.version + " · pid " + version.pid;
+		document.title = "Taskmaster · " + version.identifier;
+		return true;
+	} catch (e) {
+		return !(e instanceof AuthError);
+	}
+}
+
+async function start() {
+	if (!await loadVersion()) return;
+	$("btn-logout").hidden = !app.authRequired;
+	startPolling();
+}
+
+function startPolling() {
+	app.polling = true;
+	poll();
+}
+
+function stopPolling() {
+	app.polling = false;
+	clearTimeout(app.timer);
+}
+
+async function poll() {
+	if (!app.polling) return;
+	clearTimeout(app.timer);
+	try {
+		const status = await api("GET", "/api/status");
+		setDown(false);
+		render(status.processes || []);
+	} catch (e) {
+		if (e instanceof AuthError) return;
+		setDown(true);
+	}
+	if (app.polling) app.timer = setTimeout(poll, document.hidden ? 5000 : 1000);
+}
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden && app.polling) poll(); });
+
+function setDown(down) {
+	if (down === app.down) return;
+	app.down = down;
+	$("conn").classList.toggle("down", down);
+	$("conn").textContent = down ? "disconnected" : "connected";
+	$("stopped").hidden = !down;
+	if (!down) loadVersion();					// It may be a new taskmasterd
+}
+
+// ─── Table ─────────────────────────────────────────────────────────────────
+
+function render(processes) {
+	app.processes = processes;
+	app.byTarget = new Map(processes.map((p) => [target(p), p]));
+
+	const filter = $("filter").value.trim().toLowerCase();
+	const visible = processes
+		.filter((p) => !filter || [p.name, p.program, p.group, p.state].some((v) => String(v).toLowerCase().includes(filter)))
+		.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+
+	for (const key of [...app.selected]) if (!app.byTarget.has(key)) app.selected.delete(key);
+
+	const tbody = $("rows");
+	const wanted = [];
+	let lastGroup = null;
+	const groups = new Set(processes.map((p) => p.group));
+	const showGroups = groups.size > 1 || processes.some((p) => p.group !== p.name);
+
+	for (const proc of visible) {
+		if (showGroups && proc.group !== lastGroup) {
+			lastGroup = proc.group;
+			wanted.push(groupRow(proc.group));
+		}
+		wanted.push(processRow(proc));
+	}
+
+	// Puts the rows in order, reusing the existing ones (no flicker, open menus survive)
+	let index = 0;
+	for (const row of wanted) {
+		if (tbody.children[index] !== row) tbody.insertBefore(row, tbody.children[index] || null);
+		index++;
+	}
+	while (tbody.children.length > wanted.length) tbody.lastChild.remove();
+
+	$("empty").hidden = visible.length > 0;
+	$("empty").textContent = processes.length ? "No process matches the filter" : "No processes";
+
+	const running = processes.filter((p) => p.state === "RUNNING").length;
+	$("summary").textContent = running + " of " + processes.length + " running";
+	updateSelection(visible);
+	for (const view of app.views) if (view.onStatus) view.onStatus();
+}
+
+const groupRows = new Map();
+function groupRow(name) {
+	if (!groupRows.has(name)) groupRows.set(name, h("tr", { class: "group" }, h("td", { colspan: 5 }, name)));
+	return groupRows.get(name);
+}
+
+function processRow(proc) {
+	const key = target(proc);
+	let row = app.rows.get(key);
+
+	if (!row) {
+		const check = h("input", { type: "checkbox", "aria-label": "Select " + proc.name, onchange: () => {
+			if (check.checked) app.selected.add(key); else app.selected.delete(key);
+			updateSelection();
+		} });
+		const startBtn = h("button", { class: "btn sm", onclick: () => command("start", [key], startBtn) }, "Start");
+		const stopBtn = h("button", { class: "btn sm", onclick: () => command("stop", [key], stopBtn) }, "Stop");
+		const restartBtn = h("button", { class: "btn sm", onclick: () => command("restart", [key], restartBtn) }, "Restart");
+		const tailBtn = h("button", { class: "btn sm", onclick: () => openTail(key, "stdout") }, "Tail");
+		const attachBtn = h("button", { class: "btn sm", onclick: () => openAttach(key) }, "Attach");
+		const moreBtn = h("button", { class: "btn sm", "aria-label": "More actions", onclick: (e) => openMenu(e.currentTarget, key) }, "⋯");
+
+		row = h("tr", {},
+			h("td", { class: "check" }, check),
+			h("td", { class: "name" }),
+			h("td", {}, h("span", { class: "state" })),
+			h("td", { class: "desc" }),
+			h("td", { class: "actions" }, startBtn, stopBtn, restartBtn, tailBtn, attachBtn, moreBtn));
+		row._parts = { check, startBtn, stopBtn, restartBtn };
+		row._key = key;
+		app.rows.set(key, row);
+	}
+
+	const name = row.children[1];
+	const label = proc.name + "|" + proc.program;
+	if (name._label !== label) {
+		name._label = label;
+		name.replaceChildren(proc.name, proc.program !== proc.name ? h("small", {}, proc.program) : null);
+	}
+
+	const badge = row.children[2].firstChild;
+	if (badge.textContent !== proc.state) { badge.textContent = proc.state; badge.className = "state " + stateClass(proc.state); }
+
+	const desc = proc.spawn_error && proc.state === "FATAL" ? proc.spawn_error : proc.description;
+	if (row.children[3].textContent !== desc) row.children[3].textContent = desc;
+
+	const parts = row._parts;
+	parts.check.checked = app.selected.has(key);
+	const busy = app.busy.has(key);
+	parts.startBtn.disabled = busy || !canStart(proc.state);
+	parts.stopBtn.disabled = busy || !canStop(proc.state);
+	parts.restartBtn.disabled = busy || proc.state === "STOPPING";
+
+	return row;
+}
+
+function visibleTargets() {
+	return [...$("rows").children].filter((row) => row._key).map((row) => row._key);
+}
+
+function updateSelection() {
+	const count = app.selected.size;
+	$("selection").textContent = count ? count + " selected" : "";
+	for (const btn of document.querySelectorAll("[data-bulk]")) btn.disabled = count === 0;
+
+	const visible = visibleTargets();
+	const all = $("check-all");
+	all.checked = visible.length > 0 && visible.every((key) => app.selected.has(key));
+	all.indeterminate = !all.checked && visible.some((key) => app.selected.has(key));
+}
+
+$("check-all").addEventListener("change", (event) => {
+	for (const key of visibleTargets()) {
+		if (event.target.checked) app.selected.add(key); else app.selected.delete(key);
+	}
+	render(app.processes);
+});
+
+$("filter").addEventListener("input", () => render(app.processes));
+
+for (const btn of document.querySelectorAll("[data-bulk]")) {
+	btn.addEventListener("click", () => command(btn.dataset.bulk, [...app.selected], btn));
+}
+
+// ─── Commands ──────────────────────────────────────────────────────────────
+
+async function command(action, targets, button) {
+	if (!targets.length) return;
+	for (const key of targets) app.busy.add(key);
+	button && button.classList.add("busy");
+	render(app.processes);
+
+	try {
+		const result = await api("POST", "/api/" + action, { targets, wait: true });
+		const failed = result.results.filter((r) => !r.ok);
+		if (failed.length) toast(failed.map((r) => r.name + ": " + r.message).join("\n"), "bad");
+		else toast(result.results.length === 1 ? result.results[0].name + ": " + result.results[0].message : result.results.length + " processes " + (action === "stop" ? "stopped" : action + "ed"), "ok");
+	} catch (e) {
+		if (!(e instanceof AuthError)) toast(action + ": " + e.message, "bad");
+	} finally {
+		for (const key of targets) app.busy.delete(key);
+		button && button.classList.remove("busy");
+		poll();
+	}
+}
+
+async function sendSignal(key, signal) {
+	try {
+		const result = await api("POST", "/api/signal", { targets: [key], signal });
+		for (const r of result.results) toast(r.name + ": " + r.message, r.ok ? "ok" : "bad");
+	} catch (e) {
+		if (!(e instanceof AuthError)) toast("signal: " + e.message, "bad");
+	}
+	poll();
+}
+
+async function clearLogs(key) {
+	try {
+		const result = await api("POST", "/api/clear", { targets: [key] });
+		for (const r of result.results) toast(r.name + ": " + r.message, r.ok ? "ok" : "bad");
+	} catch (e) {
+		if (!(e instanceof AuthError)) toast("clear: " + e.message, "bad");
+	}
+}
+
+$("btn-reload").addEventListener("click", async (event) => {
+	const button = event.currentTarget;
+	button.classList.add("busy");
+	try {
+		const result = await api("POST", "/api/reload");
+		showReload(result);
+	} catch (e) {
+		if (!(e instanceof AuthError)) toast("reload: " + e.message, "bad");
+	} finally {
+		button.classList.remove("busy");
+		poll();
+	}
+});
+
+function showReload(result) {
+	const list = (title, names) => names.length ? h("p", {}, h("strong", {}, title + ": "), names.join(", ")) : null;
+	const changes = result.added.length + result.changed.length + result.removed.length;
+
+	if (result.ok && !result.errors.length) {
+		toast(changes ? "Configuration reloaded\n" + [
+			result.added.length ? "added: " + result.added.join(", ") : "",
+			result.changed.length ? "changed: " + result.changed.join(", ") : "",
+			result.removed.length ? "removed: " + result.removed.join(", ") : "",
+		].filter(Boolean).join("\n") : "Configuration reloaded, nothing changed", "ok");
+		return;
+	}
+
+	showDialog(true,
+		h("h2", {}, !result.ok ? "Configuration not reloaded"
+			: result.errors.some((e) => e.level === "error" || e.level === "critical") ? "Configuration reloaded with errors"
+			: "Configuration reloaded with warnings"),
+		result.error ? h("p", {}, result.error) : null,
+		list("Added", result.added), list("Changed", result.changed), list("Removed", result.removed),
+		result.errors.length ? h("ul", {}, result.errors.map((e) =>
+			h("li", {}, h("code", {}, (e.file || "") + (e.line ? ":" + e.line : "")), " ", e.level + ": " + e.message))) : null,
+		h("div", { class: "row" }, h("button", { class: "btn primary", onclick: closeDialog }, "Close")));
+}
+
+$("btn-shutdown").addEventListener("click", () => {
+	showDialog(false,
+		h("h2", {}, "Shut down taskmasterd?"),
+		h("p", { class: "meta" }, "Every process will be stopped."),
+		h("div", { class: "row" },
+			h("button", { class: "btn", onclick: closeDialog }, "Cancel"),
+			h("button", { class: "btn primary", onclick: async () => {
+				closeDialog();
+				try { await api("POST", "/api/shutdown"); toast("taskmasterd is shutting down", "ok"); }
+				catch (e) { if (!(e instanceof AuthError)) toast("shutdown: " + e.message, "bad"); }
+			} }, "Shut down")));
+});
+
+// ─── Menu and dialogs ──────────────────────────────────────────────────────
+
+let menu = null;
+function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+
+function openMenu(anchor, key) {
+	closeMenu();
+	const item = (label, action) => h("button", { onclick: () => { closeMenu(); action(); } }, label);
+	menu = h("div", { class: "menu", role: "menu" },
+		item("Tail stdout", () => openTail(key, "stdout")),
+		item("Tail stderr", () => openTail(key, "stderr")),
+		item("Events", () => openEvents(key)),
+		h("hr"),
+		item("Send signal…", () => askSignal(key)),
+		item("Clear logs", () => clearLogs(key)));
+	document.body.append(menu);
+
+	const rect = anchor.getBoundingClientRect();
+	const width = menu.offsetWidth, height = menu.offsetHeight;
+	menu.style.left = Math.max(8, Math.min(rect.right - width, innerWidth - width - 8)) + "px";
+	menu.style.top = (rect.bottom + height + 8 > innerHeight ? rect.top - height - 4 : rect.bottom + 4) + "px";
+	setTimeout(() => document.addEventListener("click", closeMenu, { once: true }));
+}
+
+addEventListener("keydown", (event) => {
+	if (event.key !== "Escape") return;
+	closeMenu();
+	if (!$("dialog").hidden) closeDialog();
+});
+addEventListener("resize", closeMenu);
+addEventListener("scroll", closeMenu, true);
+
+function showDialog(wide, ...children) {
+	const card = $("dialog-card");
+	card.className = "card" + (wide ? " wide" : "");
+	card.replaceChildren(...children.filter(Boolean));
+	$("dialog").hidden = false;
+	const focus = card.querySelector("select, input, .btn.primary");
+	focus && focus.focus();
+}
+
+function closeDialog() { $("dialog").hidden = true; }
+$("dialog").addEventListener("click", (event) => { if (event.target === $("dialog")) closeDialog(); });
+
+function askSignal(key) {
+	const select = h("select", { id: "signal" }, ["HUP", "INT", "QUIT", "KILL", "USR1", "USR2", "TERM", "CONT", "STOP"].map((s) => h("option", { value: s }, "SIG" + s)));
+	showDialog(false,
+		h("h2", {}, "Send a signal"),
+		h("p", { class: "meta" }, key),
+		h("label", { for: "signal" }, "Signal"), select,
+		h("div", { class: "row" },
+			h("button", { class: "btn", onclick: closeDialog }, "Cancel"),
+			h("button", { class: "btn primary", onclick: () => { closeDialog(); sendSignal(key, select.value); } }, "Send")));
+}
+
+// ─── Panel views ───────────────────────────────────────────────────────────
+
+function addView(view) {
+	const existing = app.views.find((v) => v.id === view.id);
+	if (existing) { activate(existing); return null; }
+
+	view.tab = h("div", { class: "tab", onclick: () => activate(view) },
+		h("span", {}, view.title),
+		h("button", { class: "x", title: "Close", "aria-label": "Close", onclick: (e) => { e.stopPropagation(); closeView(view); } }, "×"));
+	$("tabs").append(view.tab);
+	$("views").append(view.el);
+	app.views.push(view);
+
+	$("panel").hidden = false;
+	$("resizer").hidden = false;
+	activate(view);
+	return view;
+}
+
+function activate(view) {
+	app.active = view;
+	for (const v of app.views) {
+		v.tab.classList.toggle("active", v === view);
+		v.el.hidden = v !== view;
+	}
+	view.onShow && view.onShow();
+}
+
+function closeView(view) {
+	view.close && view.close();
+	view.tab.remove();
+	view.el.remove();
+	app.views = app.views.filter((v) => v !== view);
+	if (app.active === view) app.active = null;
+	if (app.views.length) activate(app.views[app.views.length - 1]);
+	else { $("panel").hidden = true; $("resizer").hidden = true; }
+}
+
+function closeAllViews() { for (const view of [...app.views]) closeView(view); }
+
+// Panel height with the bar between the list and the panel
+$("resizer").addEventListener("pointerdown", (event) => {
+	const panel = $("panel");
+	const startY = event.clientY, startHeight = panel.offsetHeight;
+	const move = (e) => { panel.style.height = Math.max(140, Math.min(innerHeight - 160, startHeight - (e.clientY - startY))) + "px"; };
+	const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); app.active && app.active.onShow && app.active.onShow(); };
+	addEventListener("pointermove", move);
+	addEventListener("pointerup", up);
+	event.preventDefault();
+});
+
+// A log that grows: keeps the last part and follows the end unless the user scrolls up
+function logView(id, title, path, describe) {
+	const pre = h("pre", { class: "log" });
+	const info = h("span", {}, describe);
+	const follow = h("input", { type: "checkbox", checked: true });
+	const wrap = h("input", { type: "checkbox", checked: true, onchange: () => { pre.style.whiteSpace = wrap.checked ? "pre-wrap" : "pre"; } });
+	const el = h("div", { class: "view" },
+		h("div", { class: "view-bar" }, info, h("span", { class: "spacer" }),
+			h("label", {}, follow, "Follow"), h("label", {}, wrap, "Wrap"),
+			h("button", { class: "btn sm", onclick: () => { text = ""; pre.textContent = ""; } }, "Clear view")),
+		pre);
+
+	const controller = new AbortController();
+	let text = "", queued = false;
+	const MAX = 512 * 1024;
+
+	const flush = () => {
+		queued = false;
+		if (text.length > MAX) text = text.slice(text.length - MAX * 3 / 4);
+		pre.textContent = text;
+		if (follow.checked) pre.scrollTop = pre.scrollHeight;
+	};
+	pre.addEventListener("scroll", () => { follow.checked = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24; });
+
+	const view = addView({ id, title, el, close: () => controller.abort() });
+	if (!view) return;
+
+	stream(path, (chunk) => {
+		text += strip(chunk);
+		if (!queued) { queued = true; requestAnimationFrame(flush); }
+	}, controller.signal).then(() => {
+		info.textContent = describe + " · ended";
+	}).catch((e) => {
+		if (controller.signal.aborted || e instanceof AuthError) return;
+		info.textContent = describe + " · " + e.message;
+	});
+}
+
+function openTail(key, stream) {
+	logView("tail:" + stream + ":" + key, key + (stream === "stderr" ? " (stderr)" : ""),
+		"/api/tail?name=" + encodeURIComponent(key) + "&stream=" + stream + "&bytes=65536&follow=1",
+		"tail -f " + stream + " of " + key);
+}
+
+$("btn-log").addEventListener("click", () => {
+	logView("maintail", "taskmasterd", "/api/maintail?bytes=65536&follow=1", "Log of taskmasterd");
+});
+
+async function openEvents(key) {
+	const body = h("tbody");
+	const el = h("div", { class: "view" },
+		h("div", { class: "view-bar" }, h("span", {}, "State changes of " + key), h("span", { class: "spacer" }),
+			h("button", { class: "btn sm", onclick: () => load() }, "Refresh")),
+		h("div", { style: "overflow:auto;flex:1" }, h("table", { class: "events" },
+			h("thead", {}, h("tr", {}, h("th", {}, "Time"), h("th", {}, "State"), h("th", {}, "Exit code"))), body)));
+
+	const load = async () => {
+		try {
+			const result = await api("GET", "/api/history?name=" + encodeURIComponent(key) + "&lines=500");
+			body.replaceChildren(...result.events.slice().reverse().map((e) => h("tr", {},
+				h("td", {}, new Date(e.time * 1000).toLocaleString()),
+				h("td", {}, h("span", { class: "state " + stateClass(e.state) }, e.state)),
+				h("td", {}, ["EXITED", "STOPPED", "BACKOFF", "FATAL"].includes(e.state) ? String(e.exit_code) : ""))));
+			if (!result.events.length) body.replaceChildren(h("tr", {}, h("td", { colspan: 3, class: "empty" }, "No events")));
+		} catch (e) {
+			if (!(e instanceof AuthError)) body.replaceChildren(h("tr", {}, h("td", { colspan: 3, class: "empty" }, e.message)));
+		}
+	};
+
+	addView({ id: "events:" + key, title: key + " (events)", el, onShow: load });
+}
+
+// ─── Attach ────────────────────────────────────────────────────────────────
+
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function openAttach(key) {
+	if (!window.Terminal || !window.FitAddon) { toast("xterm.js could not be loaded from the CDN, attach needs internet access", "bad"); return; }
+
+	const proc = app.byTarget.get(key);
+	const tty = !proc || proc.tty;
+	const holder = h("div", { class: "term" });
+	const info = h("span", {}, "connecting…");
+	const el = h("div", { class: "view" },
+		h("div", { class: "view-bar" }, h("span", {}, key + (tty ? " (tty)" : " (stdin)")), info, h("span", { class: "spacer" }),
+			h("button", { class: "btn sm", onclick: () => view && closeView(view) }, "Detach")),
+		holder);
+
+	let ws = null, term = null, fit = null, observer = null;
+	const resize = () => {
+		if (!term || el.hidden || !holder.offsetHeight) return;
+		try { fit.fit(); } catch (e) {}
+		if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "resize", rows: term.rows, cols: term.cols }));
+	};
+	const view = addView({ id: "attach:" + key, title: key + " (attach)", el,
+		onShow: () => { resize(); term && term.focus(); },
+		close: () => { observer && observer.disconnect(); ws && ws.close(); term && term.dispose(); } });
+	if (!view) return;
+
+	term = new Terminal({
+		cursorBlink: true, convertEol: !tty, scrollback: 5000, fontSize: 13,
+		fontFamily: cssVar("--mono"),
+		theme: { background: cssVar("--term-bg"), foreground: cssVar("--term-fg") },
+	});
+	fit = new FitAddon.FitAddon();
+	term.loadAddon(fit);
+	term.open(holder);
+
+	observer = new ResizeObserver(resize);
+	observer.observe(holder);
+
+	const encoder = new TextEncoder();
+	const sendInput = (data) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(encoder.encode(data)); };
+
+	if (tty) {
+		term.onData(sendInput);
+	} else {
+		// Without a terminal there is nobody to echo or edit the line: it is done here and sent with Enter
+		let line = "";
+		term.onData((data) => {
+			for (const ch of data) {
+				if (ch === "\r")							{ term.write("\r\n"); sendInput(line + "\n"); line = ""; }
+				else if (ch === "\x7f" || ch === "\b")		{ if (line) { line = [...line].slice(0, -1).join(""); term.write("\b \b"); } }
+				else if (ch === "\x03")						{ term.write("^C\r\n"); line = ""; }
+				else if (ch === "\x15")						{ term.write("\b \b".repeat([...line].length)); line = ""; }
+				else if (ch >= " " && ch !== "\x1b")		{ line += ch; term.write(ch); }
+			}
+		});
+	}
+
+	const scheme = location.protocol === "https:" ? "wss://" : "ws://";
+	ws = new WebSocket(scheme + location.host + "/api/attach?name=" + encodeURIComponent(key));
+	ws.binaryType = "arraybuffer";
+	ws.onopen = () => { info.textContent = "· attached"; resize(); term.focus(); };
+	ws.onmessage = (event) => {
+		if (typeof event.data !== "string") { term.write(new Uint8Array(event.data)); return; }
+		let message;
+		try { message = JSON.parse(event.data); } catch (e) { return; }
+		if (message.type === "state") info.textContent = "· " + message.state + (message.pid ? " (pid " + message.pid + ")" : "");
+		if (message.type === "removed") info.textContent = "· the process was removed";
+	};
+	ws.onclose = () => { if (app.views.includes(view)) info.textContent += " · detached"; };
+	ws.onerror = () => { info.textContent = "· connection failed"; };
+}
+
+// ─── Boot ──────────────────────────────────────────────────────────────────
+
+(async () => {
+	try {
+		const auth = await api("GET", "/api/auth");
+		app.authRequired = auth.required;
+		if (auth.required && !auth.authenticated) { needLogin(); return; }
+	} catch (e) {
+		setDown(true);
+		startPolling();
+		return;
+	}
+	start();
+})();
+</script>
+</body>
+</html>

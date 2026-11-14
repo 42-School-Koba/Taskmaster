@@ -347,6 +347,7 @@
 			web_index(client, keep_alive);
 			return;
 		}
+		if (path == "/favicon.ico") { respond(client, 204, "", "image/x-icon", keep_alive); return; }
 		if (path.compare(0, 5, "/api/") != 0) { respond_error(client, 404, "not found", keep_alive); return; }
 
 		if (blocked(client)) { respond_error(client, 429, "too many failed logins, try again later", keep_alive); return; }

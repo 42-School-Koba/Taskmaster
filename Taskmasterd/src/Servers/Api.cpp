@@ -1,6 +1,7 @@
 #pragma region "Includes"
 
 	#include "Taskmaster/Taskmaster.hpp"
+	#include "Servers/Web.hpp"
 	#include "Crypto.hpp"
 	#include "WebSocket.hpp"
 
@@ -537,6 +538,18 @@
 				return;
 			}
 
+			// Browsers do not apply CORS to WebSockets: a page from another site must not use this session
+			std::string origin = request.header("origin");
+			if (!origin.empty()) {
+				size_t scheme = origin.find("://");
+				std::string origin_host = (scheme == std::string::npos) ? origin : origin.substr(scheme + 3);
+				if (Http::lower(origin_host) != Http::lower(request.header("host"))) {
+					Log.warning("Http: attach from " + client.peer + " rejected, origin " + origin + " is not this server");
+					respond_error(client, 403, "origin not allowed", false);
+					return;
+				}
+			}
+
 			std::string error;
 			Process *proc = find_one(request.param("name"), error);
 			if (!proc) { respond_error(client, 404, error, false); return; }
@@ -563,11 +576,19 @@
 	#pragma region "Web"
 
 		void HttpServer::web_index(Client& client, bool keep_alive) {
-			static const std::string page =
-				"<!doctype html><html><head><meta charset=\"utf-8\"><title>Taskmaster</title></head>"
-				"<body><h1>Taskmaster</h1><p>The web interface is not available yet. The API is under <code>/api/</code>.</p></body></html>";
+			static const std::string page(Web::index_html, Web::index_size);
+			static const std::string policy =
+				"default-src 'self'; "
+				"script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+				"style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+				"img-src 'self' data:; connect-src 'self' ws: wss:; "
+				"frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
-			respond(client, 200, page, "text/html; charset=utf-8", keep_alive, { { "X-Frame-Options", "DENY" } });
+			respond(client, 200, page, "text/html; charset=utf-8", keep_alive, {
+				{ "X-Frame-Options", "DENY" },
+				{ "Referrer-Policy", "no-referrer" },
+				{ "Content-Security-Policy", policy }
+			});
 		}
 
 	#pragma endregion

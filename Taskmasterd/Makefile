@@ -76,6 +76,10 @@ SRCS		= Config/Options.cpp Config/Initialize.cpp			\
 
 SHARED_SRCS	= Json.cpp Crypto.cpp Http.cpp WebSocket.cpp
 
+WEB_SRC		= web/index.html
+WEB_CPP		= $(BLD_DIR)gen/Web.cpp
+WEB_OBJ		= $(OBJ_DIR)gen/Web.o
+
 # ───────────────────────────────────────────────────────────── #
 # ─────────────────────────── RULES ─────────────────────────── #
 # ───────────────────────────────────────────────────────────── #
@@ -83,8 +87,8 @@ SHARED_SRCS	= Json.cpp Crypto.cpp Http.cpp WebSocket.cpp
 all: _show_title
 $(NAME): _show_title
 
-SRC_PATHS	= $(addprefix $(SRC_DIR), $(SRCS)) $(addprefix $(SHARED_SRC), $(SHARED_SRCS))
-OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)%.o) $(SHARED_SRCS:%.cpp=$(OBJ_DIR)Shared/%.o)
+SRC_PATHS	= $(addprefix $(SRC_DIR), $(SRCS)) $(addprefix $(SHARED_SRC), $(SHARED_SRCS)) $(WEB_SRC)
+OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)%.o) $(SHARED_SRCS:%.cpp=$(OBJ_DIR)Shared/%.o) $(WEB_OBJ)
 DEPS		= $(OBJS:.o=.d)
 -include $(DEPS)
 
@@ -130,6 +134,17 @@ $(OBJ_DIR)Shared/%.o: $(SHARED_SRC)%.cpp
 	printf "\r%50s\r\t$(CYAN)Compiling... $(GREEN)$$BAR $(YELLOW)$$filename$(NC)"; \
 	$(eval COUNTER=$(shell echo $$(($(COUNTER)+1))))
 	@$(CC) $(CFLAGS) -I$(INC_DIR) -I$(SHARED_INC) -MMD -o $@ -c $<
+
+# The web page goes inside the binary as a raw string
+$(WEB_CPP): $(WEB_SRC)
+	@mkdir -p $(@D)
+	@if grep -q ')TMWEB"' $<; then printf "\n\t$(RED)$< cannot contain )TMWEB\"$(NC)\n"; exit 1; fi
+	@{ printf '#include "Servers/Web.hpp"\n\nconst char Web::index_html[] = R"TMWEB('; cat $<; printf ')TMWEB";\nconst size_t Web::index_size = sizeof(Web::index_html) - 1;\n'; } > $@
+
+$(WEB_OBJ): $(WEB_CPP)
+	@mkdir -p $(@D)
+	@printf "\r%50s\r\t$(CYAN)Compiling... $(GREEN)/ $(YELLOW)web$(NC)"
+	@$(CC) $(CFLAGS) -I$(INC_DIR) -o $@ -c $<
 
 # ───────────────── #
 # ── EXTRA RULES ── #
@@ -271,6 +286,7 @@ _delete_objects:
 			fi; \
 		done; \
 	fi; printf "\r%50s\r"
+	@rm -rf $(BLD_DIR)gen $(OBJ_DIR)gen
 	@-find $(BLD_DIR) -type d -empty -delete >/dev/null 2>&1 || true
 
 wipe:
