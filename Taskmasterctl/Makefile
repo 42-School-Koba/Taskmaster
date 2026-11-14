@@ -32,8 +32,8 @@ NAME		= taskmasterctl
 # ─────────── #
 
 CC			= clang++
-CFLAGS		= -Wall -Wextra -Werror -std=c++17
-CEFLAGS		= -lm -lcrypt -ltermcap
+CFLAGS		= -Wall -Wextra -Werror -std=c++17 -g
+CEFLAGS		=
 
 # ───────────────── #
 # ── DIRECTORIES ── #
@@ -43,20 +43,30 @@ INC_DIR		= inc/
 BLD_DIR		= build/
 OBJ_DIR		= $(BLD_DIR)obj/
 SRC_DIR		= src/
+SHARED_DIR	= ../Shared/
+SHARED_INC	= $(SHARED_DIR)inc/
+SHARED_SRC	= $(SHARED_DIR)src/
 
 # ─────────── #
 # ── FILES ── #
 # ─────────── #
 
-SRCS		= Main/Main.cpp \
-			  Main/signal.cpp \
-			  Readline/termcaps.cpp \
-			  Readline/readinput.cpp \
-			  Readline/readline.cpp \
-			  Readline/undo.cpp \
-			  Readline/auto_complete.cpp \
-			  Readline/History.cpp \
-			  Readline/history_search.cpp
+SRCS		= Main/Main.cpp											\
+																\
+			  Client/Options.cpp Client/Connection.cpp			\
+			  Client/Commands.cpp Client/Output.cpp				\
+			  Client/Attach.cpp Client/Shell.cpp				\
+																\
+			  Readinput/readinput.cpp Readinput/keys.cpp		\
+			  Readinput/display.cpp Readinput/termcaps.cpp		\
+			  Readinput/terminfo.cpp Readinput/undo.cpp			\
+			  Readinput/killring.cpp Readinput/history.cpp		\
+			  Readinput/history_search.cpp						\
+			  Readinput/completion.cpp Readinput/signals.cpp	\
+			  Readinput/Modes/readline.cpp						\
+			  Readinput/Modes/vi.cpp Readinput/Modes/dumb.cpp
+
+SHARED_SRCS	= Json.cpp Crypto.cpp Http.cpp WebSocket.cpp
 
 # ───────────────────────────────────────────────────────────── #
 # ─────────────────────────── RULES ─────────────────────────── #
@@ -65,8 +75,8 @@ SRCS		= Main/Main.cpp \
 all: _show_title
 $(NAME): _show_title
 
-SRC_PATHS	= $(addprefix $(SRC_DIR), $(SRCS))
-OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)%.o)
+SRC_PATHS	= $(addprefix $(SRC_DIR), $(SRCS)) $(addprefix $(SHARED_SRC), $(SHARED_SRCS))
+OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)%.o) $(SHARED_SRCS:%.cpp=$(OBJ_DIR)Shared/%.o)
 DEPS		= $(OBJS:.o=.d)
 -include $(DEPS)
 
@@ -99,7 +109,19 @@ $(OBJ_DIR)%.o: $(SRC_DIR)%.cpp
 	BAR=$$(printf "/ — \\ |" | cut -d" " -f$$(($(COUNTER) % 4 + 1))); \
 	printf "\r%50s\r\t$(CYAN)Compiling... $(GREEN)$$BAR $(YELLOW)$$filename$(NC)"; \
 	$(eval COUNTER=$(shell echo $$(($(COUNTER)+1))))
-	@$(CC) $(CFLAGS) -I$(INC_DIR) -MMD -o $@ -c $<
+	@$(CC) $(CFLAGS) -I$(INC_DIR) -I$(SHARED_INC) -MMD -o $@ -c $<
+
+$(OBJ_DIR)Shared/%.o: $(SHARED_SRC)%.cpp
+	@$(MAKE) -s _hide_cursor
+#	Create folder
+	@mkdir -p $(@D)
+
+#	Compile objects
+	@filename=$$(basename $<); filename=$${filename%.*}; \
+	BAR=$$(printf "/ — \\ |" | cut -d" " -f$$(($(COUNTER) % 4 + 1))); \
+	printf "\r%50s\r\t$(CYAN)Compiling... $(GREEN)$$BAR $(YELLOW)$$filename$(NC)"; \
+	$(eval COUNTER=$(shell echo $$(($(COUNTER)+1))))
+	@$(CC) $(CFLAGS) -I$(INC_DIR) -I$(SHARED_INC) -MMD -o $@ -c $<
 
 # ───────────────── #
 # ── EXTRA RULES ── #
@@ -116,7 +138,7 @@ _show_title:
 		$(MAKE) -s _progress; printf "\n" \
 		$(MAKE) -s _show_cursor; \
 	elif [ -f "$(NAME)" ] && \
-		[ -z "$$(find $(SRC_PATHS) -newer "$(NAME)" 2>/dev/null; find inc -name '*.hpp' -newer "$(NAME)" 2>/dev/null)" ] && \
+		[ -z "$$(find $(SRC_PATHS) -newer "$(NAME)" 2>/dev/null; find inc $(SHARED_INC) -name '*.hpp' -newer "$(NAME)" 2>/dev/null)" ] && \
 		[ $$(find $(OBJS) 2>/dev/null | wc -l) -eq $$(echo "$(OBJS)" | wc -w) ]; then \
         printf "\t$(GREEN)✓ $(YELLOW)$(NAME)$(CYAN) is up to date$(NC)"; \
 		printf "\n\t$(WHITE)───────────────────────────$(NC)"; \
@@ -232,7 +254,7 @@ _delete_objects:
 		find $(OBJ_DIR) -type f -name '*.o' | while read -r file; do \
 			BAR=$$(printf "/ — \\ |" | cut -d" " -f$$((COUNTER % 4 + 1))); \
 			filename=$$(basename $$file); \
-			srcpath=$$(find $(SRC_DIR) -type f -name "$${filename%.o}.*" 2>/dev/null); \
+			srcpath=$$(find $(SRC_DIR) $(SHARED_SRC) -type f -name "$${filename%.o}.*" 2>/dev/null); \
 			if [ -n "$$srcpath" ]; then \
 				rm -f $$file $$(dirname $$file)/$${filename%.o}.d; \
 				filename=$${filename%.*}; \
