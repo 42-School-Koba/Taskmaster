@@ -7,6 +7,7 @@
 	#include <climits>															// LONG_MIN, LONG_MAX
 	#include <map>																// std::map
 	#include <vector>															// std::vector
+	#include <sys/types.h>														// uid_t
 
 #pragma endregion
 
@@ -110,6 +111,7 @@
 			static bool							valid_autorestart(const std::string& value);
 			static bool							valid_umask(const std::string& value);
 			static bool							valid_user(const std::string& value);
+			static bool							find_user(const std::string& value, uid_t& uid);
 			static bool							valid_chown(const std::string& value);
 			static bool							valid_chmod(const std::string& value);
 			static bool							valid_password(const std::string& value);

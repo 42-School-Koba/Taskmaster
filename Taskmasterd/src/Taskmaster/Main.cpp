@@ -20,6 +20,14 @@
 			return (result - 1);
 		}
 
+		// Before creating the log, the pidfile and the sockets: they belong to the new user
+		if (tskm.drop_privileges()) {
+			Log.set_logfile(tskm.logfile);
+			Log.set_logfile_ready(true);
+			tskm.cleanup();
+			return (1);
+		}
+
 		if (tskm.pidlock.is_locked(tskm.pidfile)) {
 			std::cerr << "Error: another taskmasterd instance is already running" << std::endl;
 			return (1);

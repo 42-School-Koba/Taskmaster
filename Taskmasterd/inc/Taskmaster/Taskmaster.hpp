@@ -72,6 +72,7 @@
 			bool								nodaemon;
 			bool								silent;
 			std::string							user;
+			uid_t								run_uid = 0;					// User that taskmasterd runs as (after dropping privileges)
 			uint16_t							umask;
 			std::string							directory;
 			std::string							directory_unexpanded;
@@ -129,6 +130,7 @@
 			std::vector<CommandResult>	command(const std::string& action, const std::string& target);
 
 			// Taskmaster
+			int			drop_privileges();
 			int			daemonize();
 			void		cleanup(bool silent = false, bool is_child = false);
 

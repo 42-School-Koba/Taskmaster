@@ -157,6 +157,21 @@
 		return (true);
 	}
 
+	// Name or uid of an existing user
+	bool Utils::find_user(const std::string& value, uid_t& uid) {
+		if (value.empty() || toLower(value) == "do not switch") return (false);
+
+		struct passwd *pw = nullptr;
+		char *endptr = nullptr; errno = 0;
+		long number = std::strtol(value.c_str(), &endptr, 10);
+		if (!*endptr && errno == 0 && number >= 0 && number <= INT_MAX)	pw = getpwuid(static_cast<uid_t>(number));
+		else															pw = getpwnam(value.c_str());
+
+		if (!pw) return (false);
+		uid = pw->pw_uid;
+		return (true);
+	}
+
 #pragma endregion
 
 #pragma region "Chown"

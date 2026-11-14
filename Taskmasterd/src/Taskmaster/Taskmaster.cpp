@@ -8,7 +8,8 @@
 	#include <iomanip>															// std::setw(), std::setfill()
 	#include <filesystem>														// std::filesistem::path()
 	#include <pwd.h>															// struct passwd, getpwuid()
-	#include <unistd.h>															// gethostname(), fork(), setsid(), chdir(), close(), getpid()
+	#include <grp.h>															// initgroups()
+	#include <unistd.h>															// gethostname(), fork(), setsid(), chdir(), close(), getpid(), setuid(), setgid()
 	#include <sys/stat.h>														// umask()
 
 #pragma endregion
@@ -428,6 +429,23 @@
 
 			expand_vars(environment, "environment");
 
+			// User: as root, taskmasterd switches to it after loading the configuration (like supervisor)
+			run_uid = geteuid();
+			if (Utils::toLower(user) != "do not switch") {
+				uid_t uid;
+				if (Utils::find_user(user, uid)) {
+					if (run_uid == 0) run_uid = uid;
+					else if (uid != run_uid) {
+						ConfigParser::ConfigEntry *user_entry = Config.get_value_entry(section, "user");
+						std::string file = (user_entry) ? user_entry->filename : configFile;
+						Utils::error_add(file, "[" + section + "] user: cannot drop privileges to '" + user + "', not running as root", ERROR, (user_entry) ? user_entry->line : 0, (user_entry) ? user_entry->order + 2 : 0);
+						user = "do not switch";
+					}
+				}
+			} else if (run_uid == 0) {
+				Log.warning("Taskmasterd: running as root, privileges were not dropped because no user is specified in the configuration file. Add 'user=root' to silence this warning");
+			}
+
 			// Initialize Servers
 			unix_server.initialize();
 			inet_server.initialize();
@@ -721,6 +739,34 @@
 #pragma endregion
 
 #pragma region "Daemonize"
+
+	// Switches to the user of [taskmasterd] when running as root. After this it cannot become root again
+	int Taskmaster::drop_privileges() {
+		if (geteuid() != 0 || run_uid == 0) return (0);
+
+		struct passwd *pw = getpwuid(run_uid);
+		if (!pw) { Log.critical("Taskmasterd: cannot drop privileges, there is no user with uid " + std::to_string(run_uid)); return (1); }
+
+		std::string	name = pw->pw_name;
+		std::string	home = pw->pw_dir;
+		gid_t		gid = pw->pw_gid;
+
+		if (initgroups(name.c_str(), gid))	{ Log.critical("Taskmasterd: cannot drop privileges, initgroups() failed - " + std::string(strerror(errno)));	return (1); }
+		if (setgid(gid))					{ Log.critical("Taskmasterd: cannot drop privileges, setgid() failed - " + std::string(strerror(errno)));		return (1); }
+		if (setuid(run_uid))				{ Log.critical("Taskmasterd: cannot drop privileges, setuid() failed - " + std::string(strerror(errno)));		return (1); }
+		if (setuid(0) == 0 || geteuid() == 0) { Log.critical("Taskmasterd: privileges could be regained after dropping them"); return (1); }
+
+		// The variables of the new user, for taskmasterd (paths with ~ in a reload) and for the processes
+		setenv("HOME", home.c_str(), 1);
+		setenv("USER", name.c_str(), 1);
+		setenv("LOGNAME", name.c_str(), 1);
+		Utils::environment_add(environment, "HOME", home);
+		Utils::environment_add(environment, "USER", name);
+		Utils::environment_add(environment, "LOGNAME", name);
+
+		Log.info("Taskmasterd: privileges dropped to user " + name + " (uid: " + std::to_string(run_uid) + ", gid: " + std::to_string(gid) + ")");
+		return (0);
+	}
 
 	int Taskmaster::daemonize() {
 

@@ -160,22 +160,17 @@
 					Utils::error_add(entry->filename, "[" + section + "] " + key + ": invalid user", ERROR, entry->line, entry->order + 2);
 					entry->value = ""; entry->value = ""; disabled = true;
 				} else {
-					if (!Config.is_root && Utils::toLower(entry->value) != "do not switch") {
-						struct passwd* pw = getpwuid(getuid());
-						if (pw && pw->pw_name != entry->value && entry->value != std::to_string(getuid())) {
-							Utils::error_add(entry->filename, "[" + section + "] " + key + ": cannot switch user, not running as root", ERROR, entry->line, entry->order + 2);
-							entry->value = ""; disabled = true;
-						}
-					}
-					else if (!Config.is_root && Utils::toLower(entry->value) == "do not switch" && tskm.user != "do not switch") {
-						struct passwd* pw = getpwuid(getuid());
-						if (pw && pw->pw_name != tskm.user && tskm.user != std::to_string(getuid())) {
-							Utils::error_add(entry->filename, "[" + section + "] " + key + ": cannot switch user, not running as root", ERROR, entry->line, entry->order + 2);
-							entry->value = ""; disabled = true;
-						}
+					// Without root (or after dropping privileges) a process can only run as the user of taskmasterd
+					bool		no_switch = (Utils::toLower(entry->value) == "do not switch");
+					std::string	target = (no_switch) ? tskm.user : entry->value;
+					uid_t		uid;
+
+					if (tskm.run_uid != 0 && Utils::find_user(target, uid) && uid != tskm.run_uid) {
+						Utils::error_add(entry->filename, "[" + section + "] " + key + ": cannot switch user, taskmasterd is not running as root", ERROR, entry->line, entry->order + 2);
+						entry->value = ""; disabled = true;
 					}
 
-					if (Config.is_root && Utils::toLower(entry->value) == "do not switch" && tskm.user == "do not switch") tskm.root_warning = true;
+					if (tskm.run_uid == 0 && no_switch && Utils::toLower(tskm.user) == "do not switch") tskm.root_warning = true;
 				}
 
 				return (entry->value);
