@@ -41,6 +41,8 @@
 			std::string		tail(size_t bytes, uint64_t *offset = nullptr) const;
 			std::string		since(uint64_t offset, uint64_t *next_offset) const;
 			uint64_t		total() const;
+			std::string		raw_tail(size_t bytes, uint64_t *offset = nullptr) const;	// Without strip_ansi (for attach)
+			std::string		raw_since(uint64_t offset, uint64_t *next_offset) const;
 			void			clear();
 			void			close_log();
 
@@ -55,6 +57,8 @@
 			size_t			_log_size = 0;
 			std::string		_buffer;
 			uint64_t		_total = 0;
+			std::string		_raw;
+			uint64_t		_raw_total = 0;
 			uint8_t			_ansi_state = 0;
 			std::string		_syslog_line;
 

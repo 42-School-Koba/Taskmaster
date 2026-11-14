@@ -21,6 +21,9 @@ taskmasterd
 *.pid
 *.sock
 
+!Shared
+!Shared/**
+
 !Taskmasterctl
 !Taskmasterctl/**
 build

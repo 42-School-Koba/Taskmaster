@@ -162,7 +162,7 @@
 					case EventType::SIGNAL:			{ if (flags & EPOLLIN) Signal::process();			break; }
 					case EventType::UNIX_SOCKET:	{ if (flags & EPOLLIN) tskm.unix_server.accept();	break; }
 					case EventType::INET_SOCKET:	{ if (flags & EPOLLIN) tskm.inet_server.accept();	break; }
-					case EventType::CLIENT:			{ if (flags & (EPOLLHUP | EPOLLERR)) event->dead = true;	break; }
+					case EventType::CLIENT:			{ tskm.http.handle(event->fd, flags);	continue; }
 					case EventType::STD_MASTER:
 					case EventType::STD_OUT:
 					case EventType::STD_ERR:		{ process_output(event, flags);	continue; }

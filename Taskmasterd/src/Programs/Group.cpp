@@ -4,6 +4,7 @@
 
 	#include <unistd.h>															// gethostname()
 	#include <filesystem>														// std::filesystem::path()
+	#include <algorithm>														// std::find()
 
 #pragma endregion
 
@@ -78,6 +79,11 @@
 				}
 				catch (const std::exception& e)	{ Utils::error_add(entry->filename, "[" + section + "] command: unclosed quote or unfinished escape sequence", ERROR, entry->line, entry->order); }
 				if (entry->value.empty())		  Utils::error_add(entry->filename, "[" + section + "] programs: empty value", ERROR, entry->line, entry->order);
+
+				for (const auto& program_name : Utils::toVector(entry->value, ",")) {
+					std::string trimmed = Utils::trim(program_name);
+					if (!trimmed.empty() && std::find(programs.begin(), programs.end(), trimmed) == programs.end()) programs.push_back(trimmed);
+				}
 			}
 			else								  Utils::error_add(configFile, "[" + section + "] programs: required", ERROR, 0, order);
 		}

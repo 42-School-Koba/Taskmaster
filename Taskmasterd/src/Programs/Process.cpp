@@ -65,6 +65,7 @@
 		exit_code(0),
 		exit_reason(""),
 		restart_count(0),
+		run_count(0),
 
 		std_master(-1),
 		std_rows(25),
@@ -81,6 +82,7 @@
 		void Process::set_state(ProcessState new_state, uint64_t now) {
 			status = new_state;
 			state_ms = now;
+			if (new_state == ProcessState::RUNNING) run_count++;
 			history_add();
 		}
 

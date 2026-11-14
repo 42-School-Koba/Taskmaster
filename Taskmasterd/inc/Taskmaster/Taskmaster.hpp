@@ -10,6 +10,7 @@
 	#include "Programs/Group.hpp"
 	#include "Servers/UnixServer.hpp"
 	#include "Servers/InetServer.hpp"
+	#include "Servers/HttpServer.hpp"
 	#include "Loop/Signal.hpp"
 	#include "Loop/Epoll.hpp"
 	#include "Loop/Event.hpp"
@@ -20,6 +21,12 @@
 	#include <map>																// std::unordered_map
 	#include <vector>															// std::vector
 	#include <list>																// std::list
+
+#pragma endregion
+
+#pragma region "Version"
+
+	#define TASKMASTER_VERSION "1.0"
 
 #pragma endregion
 
@@ -92,6 +99,7 @@
 			// Servers
 			UnixServer							unix_server;
 			InetServer							inet_server;
+			HttpServer							http;
 
 			// Taskmaster
 			bool								running;

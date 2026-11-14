@@ -239,7 +239,7 @@
 		std::string	client_ip	= inet_ntoa(client_addr.sin_addr);
 		uint16_t	client_port	= ntohs(client_addr.sin_port);
 
-		Log.info("Inet Server: client connected — " + client_ip + ":" + std::to_string(client_port) + " (fd: " + std::to_string(client_fd) + ")");
+		Log.debug("Inet Server: client connected — " + client_ip + ":" + std::to_string(client_port) + " (fd: " + std::to_string(client_fd) + ")");
 
 		tskm.event.add(client_fd, EventType::CLIENT, nullptr);
 
@@ -249,6 +249,8 @@
 			tskm.event.remove(client_fd);
 			return (-1);
 		}
+
+		tskm.http.add_client(client_fd, false, client_ip + ":" + std::to_string(client_port));
 
 		return (client_fd);
 	}

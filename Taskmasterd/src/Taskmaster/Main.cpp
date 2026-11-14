@@ -48,16 +48,21 @@
 			return (1);
 		}
 
-		tskm.unix_server.start();
-		tskm.inet_server.start();
+		if (!tskm.unix_server.disabled) tskm.unix_server.start();
+		if (!tskm.inet_server.disabled) tskm.inet_server.start();
+		if (tskm.unix_server.disabled && tskm.inet_server.disabled) Log.warning("Taskmasterd: no [unix_http_server] or [inet_http_server] enabled, taskmasterctl will not be able to connect");
 
 		tskm.autostart();
 
 		while (tskm.running) {
 			int timeout = tskm.state_machine();
+			int http_timeout = tskm.http.tick();
+			if (http_timeout >= 0 && (timeout < 0 || http_timeout < timeout)) timeout = http_timeout;
 			if (tskm.shutting_down && tskm.shutdown_done()) break;
 			if (tskm.epoll.wait(timeout)) break;
 		}
+
+		tskm.http.close_all();
 
 		for (auto& program : tskm.programs)
 			for (auto& proc : program.processes) proc.close_fds();

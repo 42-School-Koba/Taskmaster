@@ -679,6 +679,7 @@
 					Process& proc = program.processes.back();
 					proc.close_fds();
 					event.close_process(&proc);
+					http.forget_process(&proc);
 					program.processes.pop_back();
 				}
 
@@ -686,7 +687,7 @@
 				for (auto& proc : program.processes) if (proc.is_alive()) { alive = true; break; }
 
 				if (program.removing && !alive) {
-					for (auto& proc : program.processes) { proc.close_fds(); event.close_process(&proc); }
+					for (auto& proc : program.processes) { proc.close_fds(); event.close_process(&proc); http.forget_process(&proc); }
 					it = programs.erase(it);
 					continue;
 				}

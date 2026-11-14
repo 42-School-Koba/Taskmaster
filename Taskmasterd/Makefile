@@ -43,6 +43,9 @@ INC_DIR		= inc/
 BLD_DIR		= build/
 OBJ_DIR		= $(BLD_DIR)obj/
 SRC_DIR		= src/
+SHARED_DIR	= ../Shared/
+SHARED_INC	= $(SHARED_DIR)inc/
+SHARED_SRC	= $(SHARED_DIR)src/
 
 # ─────────── #
 # ── FILES ── #
@@ -62,6 +65,7 @@ SRCS		= Config/Options.cpp Config/Initialize.cpp			\
 			  Programs/Group.cpp Programs/Spawn.cpp				\
 																\
 			  Servers/UnixServer.cpp Servers/InetServer.cpp		\
+			  Servers/HttpServer.cpp Servers/Api.cpp			\
 																\
 			  Loop/Signal.cpp Loop/Epoll.cpp Loop/Event.cpp		\
 																\
@@ -70,6 +74,8 @@ SRCS		= Config/Options.cpp Config/Initialize.cpp			\
 			  Utils/Parser.cpp Utils/Validators.cpp				\
 			  Utils/Error.cpp Utils/Array.cpp
 
+SHARED_SRCS	= Json.cpp Crypto.cpp Http.cpp WebSocket.cpp
+
 # ───────────────────────────────────────────────────────────── #
 # ─────────────────────────── RULES ─────────────────────────── #
 # ───────────────────────────────────────────────────────────── #
@@ -77,8 +83,8 @@ SRCS		= Config/Options.cpp Config/Initialize.cpp			\
 all: _show_title
 $(NAME): _show_title
 
-SRC_PATHS	= $(addprefix $(SRC_DIR), $(SRCS))
-OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)%.o)
+SRC_PATHS	= $(addprefix $(SRC_DIR), $(SRCS)) $(addprefix $(SHARED_SRC), $(SHARED_SRCS))
+OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)%.o) $(SHARED_SRCS:%.cpp=$(OBJ_DIR)Shared/%.o)
 DEPS		= $(OBJS:.o=.d)
 -include $(DEPS)
 
@@ -111,7 +117,19 @@ $(OBJ_DIR)%.o: $(SRC_DIR)%.cpp
 	BAR=$$(printf "/ — \\ |" | cut -d" " -f$$(($(COUNTER) % 4 + 1))); \
 	printf "\r%50s\r\t$(CYAN)Compiling... $(GREEN)$$BAR $(YELLOW)$$filename$(NC)"; \
 	$(eval COUNTER=$(shell echo $$(($(COUNTER)+1))))
-	@$(CC) $(CFLAGS) -I$(INC_DIR) -MMD -o $@ -c $<
+	@$(CC) $(CFLAGS) -I$(INC_DIR) -I$(SHARED_INC) -MMD -o $@ -c $<
+
+$(OBJ_DIR)Shared/%.o: $(SHARED_SRC)%.cpp
+	@$(MAKE) -s _hide_cursor
+#	Create folder
+	@mkdir -p $(@D)
+
+#	Compile objects
+	@filename=$$(basename $<); filename=$${filename%.*}; \
+	BAR=$$(printf "/ — \\ |" | cut -d" " -f$$(($(COUNTER) % 4 + 1))); \
+	printf "\r%50s\r\t$(CYAN)Compiling... $(GREEN)$$BAR $(YELLOW)$$filename$(NC)"; \
+	$(eval COUNTER=$(shell echo $$(($(COUNTER)+1))))
+	@$(CC) $(CFLAGS) -I$(INC_DIR) -I$(SHARED_INC) -MMD -o $@ -c $<
 
 # ───────────────── #
 # ── EXTRA RULES ── #
@@ -128,7 +146,7 @@ _show_title:
 		$(MAKE) -s _progress; printf "\n" \
 		$(MAKE) -s _show_cursor; \
 	elif [ -f "$(NAME)d" ] && \
-		[ -z "$$(find $(SRC_PATHS) -newer "$(NAME)d" 2>/dev/null; find inc -name '*.hpp' -newer "$(NAME)d" 2>/dev/null)" ] && \
+		[ -z "$$(find $(SRC_PATHS) -newer "$(NAME)d" 2>/dev/null; find inc $(SHARED_INC) -name '*.hpp' -newer "$(NAME)d" 2>/dev/null)" ] && \
 		[ $$(find $(OBJS) 2>/dev/null | wc -l) -eq $$(echo "$(OBJS)" | wc -w) ]; then \
         printf "\t$(GREEN)✓ $(YELLOW)$(NAME)d$(CYAN) is up to date$(NC)"; \
 		printf "\n\t$(WHITE)──────────────────────────$(NC)"; \
@@ -244,7 +262,7 @@ _delete_objects:
 		find $(OBJ_DIR) -type f -name '*.o' | while read -r file; do \
 			BAR=$$(printf "/ — \\ |" | cut -d" " -f$$((COUNTER % 4 + 1))); \
 			filename=$$(basename $$file); \
-			srcpath=$$(find $(SRC_DIR) -type f -name "$${filename%.o}.*" 2>/dev/null); \
+			srcpath=$$(find $(SRC_DIR) $(SHARED_SRC) -type f -name "$${filename%.o}.*" 2>/dev/null); \
 			if [ -n "$$srcpath" ]; then \
 				rm -f $$file $$(dirname $$file)/$${filename%.o}.d; \
 				filename=$${filename%.*}; \

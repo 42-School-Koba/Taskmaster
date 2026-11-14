@@ -172,6 +172,11 @@
 	void ProcessOutput::write(const char *data, size_t size) {
 		if (!size) return;
 
+		// Raw buffer (for attach)
+		_raw.append(data, size);
+		_raw_total += size;
+		if (_raw.size() > BUFFER_MAX) _raw.erase(0, _raw.size() - BUFFER_MAX);
+
 		std::string text = (strip_ansi) ? filter_ansi(data, size) : std::string(data, size);
 		if (text.empty()) return;
 
@@ -234,6 +239,23 @@
 
 	uint64_t ProcessOutput::total() const {
 		return (_total);
+	}
+
+	std::string ProcessOutput::raw_tail(size_t bytes, uint64_t *offset) const {
+		if (offset) *offset = _raw_total;
+		if (bytes >= _raw.size()) return (_raw);
+
+		return (_raw.substr(_raw.size() - bytes));
+	}
+
+	std::string ProcessOutput::raw_since(uint64_t offset, uint64_t *next_offset) const {
+		if (next_offset) *next_offset = _raw_total;
+		if (offset >= _raw_total) return {};
+
+		uint64_t pending = _raw_total - offset;
+		if (pending >= _raw.size()) return (_raw);
+
+		return (_raw.substr(_raw.size() - static_cast<size_t>(pending)));
 	}
 
 #pragma endregion

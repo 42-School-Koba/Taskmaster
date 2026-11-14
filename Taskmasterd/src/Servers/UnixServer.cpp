@@ -243,6 +243,12 @@
 #pragma region "Start"
 
 	int UnixServer::start() {
+		if (file.empty() || file.size() >= sizeof(sockaddr_un::sun_path)) {
+			Log.error("Unix Server: invalid socket path (empty or longer than " + std::to_string(sizeof(sockaddr_un::sun_path) - 1) + " characters): " + file);
+			disabled = true;
+			return (1);
+		}
+
 		sockfd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 		if (sockfd == -1) {
 			Log.error("Unix Server: failed to create socket - " + std::string(strerror(errno)));
@@ -254,7 +260,7 @@
 		sockaddr_un addr;
 		std::memset(&addr, 0, sizeof(addr));
 		addr.sun_family = AF_UNIX;
-		std::strcpy(addr.sun_path, file.c_str());
+		std::memcpy(addr.sun_path, file.c_str(), file.size() + 1);
 
 		unlink(addr.sun_path);
 
@@ -303,7 +309,7 @@
 			return (-1);
 		}
 
-		Log.info("Unix Server: client connected — (fd: " + std::to_string(client_fd) + ")");
+		Log.debug("Unix Server: client connected — (fd: " + std::to_string(client_fd) + ")");
 
 		tskm.event.add(client_fd, EventType::CLIENT, nullptr);
 
@@ -313,6 +319,8 @@
 			tskm.event.remove(client_fd);
 			return (-1);
 		}
+
+		tskm.http.add_client(client_fd, true, "unix:" + std::to_string(client_fd));
 
 		return (client_fd);
 	}

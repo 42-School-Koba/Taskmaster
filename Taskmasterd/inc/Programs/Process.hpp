@@ -112,6 +112,7 @@
 			std::string							exit_reason;
 			std::string							spawn_error;
 			uint32_t							restart_count;
+			uint32_t							run_count;						// Times it has entered RUNNING (to know if a start succeeded)
 
 			int									std_master;
 			uint16_t							std_rows;

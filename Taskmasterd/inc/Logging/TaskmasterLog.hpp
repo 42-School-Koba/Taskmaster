@@ -27,6 +27,7 @@
 			bool					_logfile_stdout;
 			bool					_logfile_ready;
 			std::deque<std::string>	_logfile_buffer;
+			uint64_t				_logfile_total = 0;					// Lines added to the buffer since the start
 			std::ofstream			_logfile_stream;
 			size_t					_buffer_max_size;
 			LogRotate				_logRotate;
@@ -66,6 +67,8 @@
 			size_t					get_buffer_size() const;
 			size_t					get_buffer_max_size() const;
 			std::deque<std::string>	get_log(size_t n = 20) const;
+			std::deque<std::string>	get_log_since(uint64_t from, uint64_t& next) const;
+			uint64_t				get_log_total() const;
 
 			// Setters
 			void					set_logfile(const std::string& logfile);

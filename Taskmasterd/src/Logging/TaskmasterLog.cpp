@@ -74,7 +74,7 @@
 	#pragma region "Level"
 
 		uint8_t TaskmasterLog::get_logfile_level() const {
-			return (_logfile_backups);
+			return (_logfile_level);
 		}
 
 	#pragma endregion
@@ -118,6 +118,19 @@
 
 			if (n >= _logfile_buffer.size()) return (_logfile_buffer);
 			return (std::deque<std::string>(_logfile_buffer.end() - n, _logfile_buffer.end()));
+		}
+
+		std::deque<std::string> TaskmasterLog::get_log_since(uint64_t from, uint64_t& next) const {
+			next = _logfile_total;
+			if (from >= _logfile_total) return {};
+
+			uint64_t pending = _logfile_total - from;
+			if (pending >= _logfile_buffer.size()) return (_logfile_buffer);
+			return (std::deque<std::string>(_logfile_buffer.end() - static_cast<long>(pending), _logfile_buffer.end()));
+		}
+
+		uint64_t TaskmasterLog::get_log_total() const {
+			return (_logfile_total);
 		}
 
 	#pragma endregion
@@ -289,6 +302,7 @@
 		void TaskmasterLog::add_buffer(const std::string& log) {
 			if (log.substr(0, 9) == "[GENERIC]")	_logfile_buffer.push_back(log.substr(9));
 			else									_logfile_buffer.push_back(log);
+			_logfile_total++;
 
 			if (_logfile_buffer.size() > _buffer_max_size) _logfile_buffer.pop_front();
 		}
