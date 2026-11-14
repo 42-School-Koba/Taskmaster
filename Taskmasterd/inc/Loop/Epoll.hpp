@@ -14,7 +14,7 @@
 
 			//	Variables
 			int							_epoll_fd;
-			static constexpr uint16_t	MAX_EVENTS = 10;
+			static constexpr uint16_t	MAX_EVENTS = 64;
 
 		public:
 
@@ -34,7 +34,7 @@
 			int		remove(int fd);
 			int		set(int fd, bool epollin, bool epollout);
 			int		add(int fd, bool epollin, bool epollout);
-			int		wait();
+			int		wait(int timeout);
 
 	};
 

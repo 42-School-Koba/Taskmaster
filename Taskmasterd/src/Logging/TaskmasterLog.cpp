@@ -201,7 +201,7 @@
 						std::string output_log = log;
 						if (output_log.substr(0, 9) == "[GENERIC]") output_log = output_log.substr(9);
 						if (_logfile_stream.is_open())	_logfile_stream << output_log;
-						if (_logfile_stdout)			std::cout << output_log;
+						if (_logfile_stdout)			std::cout << output_log << std::flush;
 						if (_logfile_syslog ) {
 							std::string level;
 							if (output_log.find("DEBU") != std::string::npos) level = "DEBUG";
@@ -315,7 +315,7 @@
 				}
 				if (_logfile_stdout) {
 					if (log.substr(log.length() - 21, 21) == "Taskmasterd: closed\n\n") log.pop_back();
-					std::cout << log;
+					std::cout << log << std::flush;
 				}
 				if (_logfile_syslog && add_level) send_syslog(log.substr(29), level);
 			}

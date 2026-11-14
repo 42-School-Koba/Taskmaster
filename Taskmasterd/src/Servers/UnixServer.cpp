@@ -243,7 +243,7 @@
 #pragma region "Start"
 
 	int UnixServer::start() {
-		sockfd = socket(AF_UNIX, SOCK_STREAM, 0);
+		sockfd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 		if (sockfd == -1) {
 			Log.error("Unix Server: failed to create socket - " + std::string(strerror(errno)));
 			disabled = true;

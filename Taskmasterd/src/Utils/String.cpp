@@ -138,3 +138,13 @@
 	}
 
 #pragma endregion
+
+#pragma region "Monotonic"
+
+	// Milliseconds from an arbitrary point that never goes back (not affected by clock changes)
+	uint64_t Utils::monotonic_ms() {
+		auto now = std::chrono::steady_clock::now();
+		return (static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count()));
+	}
+
+#pragma endregion

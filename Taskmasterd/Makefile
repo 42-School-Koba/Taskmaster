@@ -56,10 +56,10 @@ SRCS		= Config/Options.cpp Config/Initialize.cpp			\
 			  Logging/ProcessOutput.cpp							\
 																\
 			  Taskmaster/Main.cpp Taskmaster/Taskmaster.cpp		\
-			  Taskmaster/Pidlock.cpp							\
+			  Taskmaster/Pidlock.cpp Taskmaster/Control.cpp		\
 																\
 			  Programs/Program.cpp Programs/Process.cpp			\
-			  Programs/Group.cpp								\
+			  Programs/Group.cpp Programs/Spawn.cpp				\
 																\
 			  Servers/UnixServer.cpp Servers/InetServer.cpp		\
 																\

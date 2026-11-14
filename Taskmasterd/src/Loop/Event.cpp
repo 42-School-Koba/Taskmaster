@@ -2,6 +2,8 @@
 
 	#include "Taskmaster/Taskmaster.hpp"
 
+	#include <unistd.h>															// close()
+
 #pragma endregion
 
 #pragma region "Events"
@@ -41,6 +43,25 @@
 			}
 
 		#pragma endregion
+
+	#pragma endregion
+
+	#pragma region "Close FD"
+
+		// Removes the fd from epoll, closes it and forgets its event
+		void Event::close_fd(int fd) {
+			if (fd < 0) return;
+
+			auto it = events.find(fd);
+			if (it != events.end()) {
+				for (auto& linked : it->second.in)	out_remove(fd, linked);
+				for (auto& linked : it->second.out)	in_remove(fd, linked);
+				events.erase(it);
+			}
+
+			tskm.epoll.remove(fd);
+			::close(fd);
+		}
 
 	#pragma endregion
 
@@ -108,7 +129,7 @@
 				if (fd < 0 || from < 0) return;
 
 				auto it = events.find(from);
-				if (it != events.end()) it->second.out.erase(fd);
+				if (it != events.end()) it->second.in.erase(fd);
 			}
 
 		#pragma endregion
@@ -119,7 +140,7 @@
 				if (fd < 0 || to < 0) return;
 
 				auto it = events.find(to);
-				if (it != events.end()) it->second.out.insert(fd);
+				if (it != events.end()) it->second.in.insert(fd);
 			}
 
 		#pragma endregion

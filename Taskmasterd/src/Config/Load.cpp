@@ -154,7 +154,7 @@
 			if (Utils::errors_maxLevel == CRITICAL) 	{ Log.critical	("configuration reloaded with critical errors"); result = 2; }
 		} else											  Log.info("configuration reloaded succesfully");
 
-		chdir("/");
+		if (chdir((tskm.directory.empty()) ? "/" : tskm.directory.c_str())) Log.warning("Taskmasterd: failed to change directory to " + tskm.directory);
 
 		tskm.process_reload();
 

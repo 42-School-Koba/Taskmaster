@@ -163,7 +163,7 @@
 		std::string ip = resolve_host(host);
 		if (ip.empty()) { disabled = true; return (1); }
 
-		sockfd = socket(AF_INET, SOCK_STREAM, 0);
+		sockfd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 		if (sockfd == -1) {
 			Log.error("Inet Server: failed to create socket - " + std::string(strerror(errno)));
 			disabled = true;

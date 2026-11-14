@@ -51,10 +51,16 @@
 		tskm.unix_server.start();
 		tskm.inet_server.start();
 
+		tskm.autostart();
+
 		while (tskm.running) {
-			// Máquina de estados
-			if (tskm.epoll.wait()) break;
+			int timeout = tskm.state_machine();
+			if (tskm.shutting_down && tskm.shutdown_done()) break;
+			if (tskm.epoll.wait(timeout)) break;
 		}
+
+		for (auto& program : tskm.programs)
+			for (auto& proc : program.processes) proc.close_fds();
 
 		tskm.cleanup();
 

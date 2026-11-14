@@ -30,7 +30,7 @@
 #pragma region "Is Locked"
 
 	bool Pidlock::is_locked(const std::string& pidfile) const {
-		int lockfd = open(pidfile.c_str(), O_RDWR);
+		int lockfd = open(pidfile.c_str(), O_RDWR | O_CLOEXEC);
 		if (lockfd < 0) return (errno != ENOENT);
 
 		if (flock(lockfd, LOCK_EX|LOCK_NB) == -1) {
@@ -62,7 +62,7 @@
 		if (_locked) unlock();
 
 		_pidfile = pidfile;
-		_pidfd = open(_pidfile.c_str(), O_RDWR|O_CREAT|O_TRUNC, 0640);
+		_pidfd = open(_pidfile.c_str(), O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0640);
 		if (_pidfd < 0) {
 			Log.critical("Pidlock: failed to create lock - " + std::string(strerror(errno)));
 			return (1);

@@ -6,7 +6,9 @@
 
 	#include <cstdint>															// uint8_t
 	#include <set>																// std::set
-	#include <map>																// std::unordered_map
+	#include <map>																// std::map
+	#include <unordered_map>													// std::unordered_map
+	#include <vector>															// std::vector
 
 #pragma endregion
 
@@ -59,6 +61,7 @@
 			EventInfo*	get(int fd);
 			Process*	get_process(int fd);
 			void		remove(int fd);
+			void		close_fd(int fd);
 			void		remove_clients();
 			void		clear();
 			void		close_clear();

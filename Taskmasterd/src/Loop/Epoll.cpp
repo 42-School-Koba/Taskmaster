@@ -113,94 +113,68 @@
 
 #pragma region "Wait"
 
-int Epoll::wait() {
-		if (_epoll_fd < 0) return (1);
+	#pragma region "Process Output"
 
-		struct epoll_event	events[MAX_EVENTS];
-		static bool			first_time = false;
-		uint32_t			min_timeout = UINT32_MAX;
-		int					timeout = 1;
+		// Reads the output of a child. On EOF (or EIO in a pty) the fd is closed
+		static void process_output(EventInfo *event, uint32_t events) {
+			Process *proc = event->proc;
+			int		fd = event->fd;
+			if (!proc) { tskm.event.close_fd(fd); return; }
 
-		timeout = (min_timeout == UINT32_MAX) ? -1 : min_timeout * 1000;
-		if (!first_time) { timeout = 1; first_time = true; }
+			ProcessOutput& output = (event->type == EventType::STD_ERR) ? proc->err : proc->out;
 
-		int eventCount = epoll_wait(_epoll_fd, events, MAX_EVENTS, timeout);
-		if (eventCount == -1) {
-			Log.critical("Epoll: failed during execution - " + std::string(strerror(errno)));
-			return (1);
+			bool closed = false;
+			if (events & (EPOLLIN | EPOLLHUP | EPOLLERR)) closed = output.read_from(fd);
+			if (!closed && (events & (EPOLLHUP | EPOLLERR)) && !(events & EPOLLIN)) closed = true;
+
+			if (closed) {
+				if (proc->out.fd == fd)		proc->out.fd = -1;
+				if (proc->err.fd == fd)		proc->err.fd = -1;
+				if (proc->std_master == fd)	proc->std_master = -1;
+				tskm.event.close_fd(fd);
+			}
 		}
 
-		for (int i = 0; i < eventCount; ++i) {
+	#pragma endregion
 
-			EventInfo *event = tskm.event.get(events[i].data.fd);
-			if (!event) continue;
+	#pragma region "Wait"
 
-			if (!event->dead && events[i].events & EPOLLIN) {
+		// Waits for events up to 'timeout' milliseconds (-1 to wait forever) and dispatches them
+		int Epoll::wait(int timeout) {
+			if (_epoll_fd < 0) return (1);
+
+			struct epoll_event events[MAX_EVENTS];
+
+			int eventCount = epoll_wait(_epoll_fd, events, MAX_EVENTS, timeout);
+			if (eventCount == -1) {
+				if (errno == EINTR) return (0);
+				Log.critical("Epoll: failed during execution - " + std::string(strerror(errno)));
+				return (1);
+			}
+
+			for (int i = 0; i < eventCount; ++i) {
+				EventInfo *event = tskm.event.get(events[i].data.fd);
+				if (!event) continue;
+
+				uint32_t flags = events[i].events;
+
 				switch (event->type) {
-					case EventType::SIGNAL:			{ if (Signal::process()) return (1);	break; }
-					case EventType::UNIX_SOCKET:	{ tskm.unix_server.accept();			break; }
-					case EventType::INET_SOCKET:	{ tskm.inet_server.accept();			break; }
-					case EventType::CLIENT:			{ 										break; }
-					case EventType::STD_MASTER:		{
-						char buffer[4096];
-						ssize_t n = read(event->fd, buffer, sizeof(buffer) - 1);
-						if (n > 0) {
-							buffer[n] = '\0';            // terminamos el string
-							std::cout << buffer;         // imprimir en stdout
-							std::cout.flush();           // forzar flush por si es interactivo
-						} else if (n == 0) {
-							// EOF -> el hijo cerró stdout
-							// aquí podrías cerrar event->fd o marcarlo como terminado
-						} else {
-							perror("read from STD_OUT failed");
-						}
-						break; }
-					case EventType::STD_IN:			{ 										break; }
-					case EventType::STD_OUT:		{ 
-						char buffer[4096];
-						ssize_t n = read(event->fd, buffer, sizeof(buffer) - 1);
-						if (n > 0) {
-							buffer[n] = '\0';            // terminamos el string
-							std::cout << buffer;         // imprimir en stdout
-							std::cout.flush();           // forzar flush por si es interactivo
-						} else if (n == 0) {
-							// EOF -> el hijo cerró stdout
-							// aquí podrías cerrar event->fd o marcarlo como terminado
-						} else {
-							perror("read from STD_OUT failed");
-						}
-						break; }
-					case EventType::STD_ERR:		{ 										break; }
+					case EventType::SIGNAL:			{ if (flags & EPOLLIN) Signal::process();			break; }
+					case EventType::UNIX_SOCKET:	{ if (flags & EPOLLIN) tskm.unix_server.accept();	break; }
+					case EventType::INET_SOCKET:	{ if (flags & EPOLLIN) tskm.inet_server.accept();	break; }
+					case EventType::CLIENT:			{ if (flags & (EPOLLHUP | EPOLLERR)) event->dead = true;	break; }
+					case EventType::STD_MASTER:
+					case EventType::STD_OUT:
+					case EventType::STD_ERR:		{ process_output(event, flags);	continue; }
+					case EventType::STD_IN:			{ 									break; }
 				}
+
+				if (event->dead) tskm.event.close_fd(event->fd);
 			}
 
-			if (!event->dead && events[i].events & EPOLLOUT) {
-				switch (event->type) {
-					case EventType::SIGNAL:			{ 										break; }
-					case EventType::UNIX_SOCKET:	{ 										break; }
-					case EventType::INET_SOCKET:	{ 										break; }
-					case EventType::CLIENT:			{ 										break; }
-					case EventType::STD_MASTER:		{ 										break; }
-					case EventType::STD_IN:			{ 										break; }
-					case EventType::STD_OUT:		{										break; }
-					case EventType::STD_ERR:		{ 										break; }
-				}
-			}
-
-			if (event->dead) {
-				remove(event->fd);
-				::close(event->fd);
-				for (auto& fd : event->in)	tskm.event.in_remove(event->fd, fd);
-				for (auto& fd : event->out)	tskm.event.out_remove(event->fd, fd);
-				tskm.event.remove(event->fd);
-			}
+			return (0);
 		}
 
-		for (auto& program : tskm.programs) {
-			min_timeout = std::min(min_timeout, program.state_machine());
-		}
-
-		return (0);
-	}
+	#pragma endregion
 
 #pragma endregion

@@ -9,6 +9,7 @@
 	#include <climits>															// LONG_MIN, LONG_MAX
 	#include <map>																// std::map
 	#include <vector>															// std::vector
+	#include <deque>															// std::deque
 
 #pragma endregion
 
@@ -37,18 +38,15 @@
 			uint16_t        			numprocs_start;
 			bool						disabled;
 			bool						needs_restart;
-			std::vector<Process>		processes;
+			std::deque<Process>			processes;						// deque: the addresses of the processes never change when adding or removing at the end
 			std::vector<std::string>	groups;
 
-			void		create_pseudoterminal(Process& proc, char *pty_name);
-			void		create_pipes(Process& proc, int *pipe_std_in, int *pipe_std_out, int *pipe_std_err);
-
-			void		stop(Process& proc);
-			void		restart(Process& proc);
-			void		start(Process& proc);
-			uint32_t	state_machine();
+			// Methods
+			int			state_machine(uint64_t now);
 
 		private:
+
+			std::string	current_process_name;
 
 			std::string	validate_directory(const std::string& key, ConfigParser::ConfigEntry *entry);
 			std::string	validate_boolean(const std::string& key, ConfigParser::ConfigEntry *entry);
@@ -67,8 +65,6 @@
 			void		add_groups(std::map<std::string, std::string>& env, std::string& configFile, uint16_t order);
 			void		initialize();
 
-			int			switch_user(Process& proc);
-			void		process_start(Process& proc);
 
 	};
 

@@ -25,6 +25,7 @@
 		section("taskmasterd"),
 		root_warning(false),
 		running(true),
+		shutting_down(false),
 		pid(0)
 	{
 		status_names = {
@@ -572,7 +573,7 @@
 				backup.status = proc.status;
 				backup.start_time = proc.start_time;
 				backup.stop_time = proc.stop_time;
-				backup.change_time = proc.change_time;
+				backup.state_ms = proc.state_ms;
 				backup.killed = proc.killed;
 				backup.process_num = proc.process_num;
 				backup.name = proc.name;
@@ -594,7 +595,7 @@
 						new_proc.status = backup.status;
 						new_proc.start_time = backup.start_time;
 						new_proc.stop_time = backup.stop_time;
-						new_proc.change_time = backup.change_time;
+						new_proc.state_ms = backup.state_ms;
 						new_proc.killed = backup.killed;
 						break;
 					}
@@ -634,8 +635,9 @@
 			auto programs_it = programs.begin();
 			while (programs_it != programs.end()) {
 				bool found = false;
-				for (size_t i = 0; i < reload_programs.size(); ++i) {
-					auto& rld_program = reload_programs[i];
+				size_t i = 0;
+				for (auto rld_it = reload_programs.begin(); rld_it != reload_programs.end(); ++rld_it, ++i) {
+					auto& rld_program = *rld_it;
 					if (programs_it->name == rld_program.name) {
 						found = true;
 						processed[i] = true;
@@ -657,10 +659,11 @@
 			}
 
 			// Hay programas nuevos
-			for (size_t i = 0; i < reload_programs.size(); ++i) {
+			size_t i = 0;
+			for (auto rld_it = reload_programs.begin(); rld_it != reload_programs.end(); ++rld_it, ++i) {
 				if (processed[i]) continue; // Skip already processed programs
-				
-				auto& rld_program = reload_programs[i];
+
+				auto& rld_program = *rld_it;
 				if (rld_program.name.empty()) {
 					Log.error("Attempting to add program with empty name - skipping");
 					continue;
@@ -745,8 +748,9 @@
 		Log.debug(oss.str());
 
 		// 6. chdir()
-		if (chdir("/"))					Log.warning("Taskmasterd: failed to change directory to / - " + std::string(strerror(errno)));
-		else							Log.debug("Taskmasterd: working directory set to /");
+		std::string work_dir = (directory.empty()) ? "/" : directory;
+		if (chdir(work_dir.c_str()))	Log.warning("Taskmasterd: failed to change directory to " + work_dir + " - " + std::string(strerror(errno)));
+		else							Log.debug("Taskmasterd: working directory set to " + work_dir);
 
 		// 7. flock()
 		if (pidlock.lock(pidfile)) return (1);

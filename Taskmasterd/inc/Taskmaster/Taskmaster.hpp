@@ -19,6 +19,17 @@
 	#include <climits>															// LONG_MIN, LONG_MAX
 	#include <map>																// std::unordered_map
 	#include <vector>															// std::vector
+	#include <list>																// std::list
+
+#pragma endregion
+
+#pragma region "Command Result"
+
+	struct CommandResult {
+		std::string	name;
+		bool		ok;
+		std::string	message;
+	};
 
 #pragma endregion
 
@@ -61,9 +72,9 @@
 			uint16_t							minprocs;
 			std::map<std::string, std::string>	environment;
 			std::string							section;
-			std::vector<Program>				programs;
+			std::list<Program>					programs;						// list: the addresses of the programs never change
 			std::vector<Group>					groups;
-			std::vector<Program>				reload_programs;
+			std::list<Program>					reload_programs;
 			std::unordered_map <int, Process *>	processes;
 			bool								root_warning = true;
 
@@ -73,6 +84,7 @@
 
 			// Taskmaster
 			bool								running;
+			bool								shutting_down;
 			pid_t								pid;
 			Pidlock								pidlock;
 			Epoll								epoll;
@@ -87,6 +99,15 @@
 			// Reload
 			void		reload();
 			void		process_reload();
+
+			// Control
+			void						autostart();
+			int							state_machine();
+			void						shutdown();
+			bool						shutdown_done() const;
+			std::vector<Process*>		all_processes();
+			std::vector<Process*>		find_processes(const std::string& target, std::string& error);
+			std::vector<CommandResult>	command(const std::string& action, const std::string& target);
 
 			// Taskmaster
 			int			daemonize();

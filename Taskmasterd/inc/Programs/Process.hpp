@@ -2,12 +2,15 @@
 
 #pragma region "Includes"
 
+	#include "Logging/ProcessOutput.hpp"
+
 	#include <string>															// std::string
-	#include <cstdint>															// uint16_t, uint32_t
+	#include <cstdint>															// uint16_t, uint32_t, uint64_t
 	#include <map>																// std::map
 	#include <deque>															// std::deque
 	#include <vector>															// std::vector
 	#include <chrono>															// std::time_t
+	#include <sys/types.h>														// pid_t
 
 #pragma endregion
 
@@ -46,7 +49,6 @@
 
 #pragma region "Process"
 
-	class Program;
 	class Process {
 
 		public:
@@ -61,7 +63,7 @@
 			Process& operator=(const Process&) = default;
 			Process& operator=(Process&&) = default;
 
-			// Variables
+			// --- CONFIGURATION ---
 			std::string							name;
 			std::string							directory;
 			std::string							directory_unexpanded;
@@ -95,36 +97,69 @@
 			std::string							program_name;
 			uint16_t							process_num;
 
+			// --- RUNTIME ---
 			pid_t								pid;
 			ProcessState						status;
-			bool								started_once;
-			bool								stopped_manual;
-			bool								terminated;
+			std::time_t							start_time;						// Wall clock, for status
+			std::time_t							stop_time;						// Wall clock, for status
+			uint64_t							state_ms;						// Monotonic, when the current state started
+			uint64_t							spawn_ms;						// Monotonic, when the process was spawned
+			uint64_t							kill_ms;						// Monotonic, when SIGKILL was sent
 			bool								killed;
-			std::time_t							start_time;
-			std::time_t							stop_time;
-			std::time_t							change_time;
+			bool								restart_pending;
 			int									exit_code;
 			std::string							exit_reason;
+			std::string							spawn_error;
 			uint32_t							restart_count;
-			uint16_t							killwaitsecs;
 
 			int									std_master;
-			int									std_slave;
 			uint16_t							std_rows;
 			uint16_t							std_cols;
 			int									std_in;
-			int									std_out;
-			int									std_err;
+			ProcessOutput						out;
+			ProcessOutput						err;
 			std::deque<StatusEvent>				history;
 
-			void		history_add();
-			std::string	history_get(uint16_t tail);
-			void		history_clear();
+			// --- METHODS ---
+
+			// Commands
+			int				start(std::string& message);
+			int				stop(std::string& message);
+			int				restart(std::string& message);
+			int				send_signal(int signum, std::string& message);
+
+			// State Machine
+			int				update(uint64_t now);
+			void			on_exit(int wait_status);
+			bool			is_alive() const;
+			bool			is_running() const;
+			bool			exit_expected() const;
+			std::string		state_name() const;
+			std::string		description() const;
+
+			// Output
+			void			configure_output(bool strip_ansi);
+			void			close_fds();
+
+			// History
+			void			history_add();
+			std::string		history_get(uint16_t tail);
+			void			history_clear();
 
 		private:
 
-			uint16_t MAX_HISTORY_SIZE = 500;
+			// Constants
+			static constexpr uint16_t	MAX_HISTORY_SIZE = 500;
+			static constexpr uint16_t	KILL_WAIT_SECS = 10;
+			static constexpr uint16_t	MIN_UPTIME_MS = 1000;
+
+			// Methods
+			void			set_state(ProcessState new_state, uint64_t now);
+			void			spawn(uint64_t now);
+			void			spawn_failed(uint64_t now);
+			int				spawn_child(std::string& error);
+			void			kill_process(int signum, bool as_group);
+
 	};
 
 #pragma endregion

@@ -61,6 +61,7 @@
 			static bool							isDigit(const std::string& str);
 			static std::vector<std::string>		toVector(const std::string& src, const std::string& split = " \f\v\t\r\n");
 			static std::string					get_timestamp();
+			static uint64_t						monotonic_ms();
 
 			// Path
 			static std::string					expand_path(const std::string& path, const std::string current_path = "", bool expand_symbolic = true, bool weakly = true);
