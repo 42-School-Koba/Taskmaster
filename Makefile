@@ -28,9 +28,15 @@ fclean:
 	@$(MAKE) -s -C Taskmasterctl fclean
 	@rm -rf bin
 
+test: all
+	@python3 tests/run.py
+
+test-valgrind: all
+	@python3 tests/run.py --valgrind
+
 wipe:
 	@$(MAKE) -s -C Taskmasterd wipe
 	@$(MAKE) -s -C Taskmasterctl wipe
 	@rm -rf bin
 
-.PHONY: all taskmasterd daemon server taskmasterctl client fclean wipe re
+.PHONY: all taskmasterd daemon server taskmasterctl client clean fclean wipe re test test-valgrind

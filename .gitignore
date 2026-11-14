@@ -29,6 +29,10 @@ taskmasterd
 build
 taskmasterctl
 
+!tests
+!tests/**
+__pycache__
+
 !.gitignore
 !README.md
 !README_es.md
