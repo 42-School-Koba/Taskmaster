@@ -225,3 +225,12 @@ def sighup_storm(t):
 	time.sleep(slow(1))
 	check(d.ping(), "el daemon debería seguir respondiendo")
 	check(d.proc("a:a_00")["pid"] == pid, "los reloads sin cambios no deberían reiniciar nada")
+
+
+@test("robustness")
+def name_too_long(t):
+	# El log AUTO de un programa con un nombre de 300 caracteres no puede existir: error claro y el resto sigue
+	name = "n" * 300
+	d = t.daemon(f"[program:{name}]\ncommand=sleep 100\n\n[program:ok]\ncommand=sleep 100\n")
+	check("File name too long" in d.daemon_log(), "el error debería decir 'File name too long'")
+	d.wait_state("ok:ok_00", "RUNNING")

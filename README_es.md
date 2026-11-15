@@ -267,7 +267,7 @@ python3 tests/run.py -k reload     # solo las pruebas cuyo nombre contiene 'relo
 python3 tests/run.py --valgrind    # daemon y cliente bajo valgrind (errores y fugas hacen fallar la prueba)
 ```
 
-78 pruebas en siete suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`, `robustness`). Cada una arranca su propio daemon en una carpeta temporal, así que van en paralelo (`-j N`). La shell interactiva se prueba en un pseudo-terminal: completado, historial, `Ctrl+R`, `tail -f` con `Ctrl+C`, attach y `Ctrl+]`, modo vi. Solo hace falta la librería estándar de Python. Qué comprueba cada prueba está en [docs/Evaluation.md](docs/Evaluation.md#pruebas-automáticas).
+79 pruebas en siete suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`, `robustness`). Cada una arranca su propio daemon en una carpeta temporal, así que van en paralelo (`-j N`). La shell interactiva se prueba en un pseudo-terminal: completado, historial, `Ctrl+R`, `tail -f` con `Ctrl+C`, attach y `Ctrl+]`, modo vi. Solo hace falta la librería estándar de Python. Qué comprueba cada prueba está en [docs/Evaluation.md](docs/Evaluation.md#pruebas-automáticas).
 
 ## 📄 Licencia
 

@@ -267,7 +267,7 @@ python3 tests/run.py -k reload     # only the tests whose name contains 'reload'
 python3 tests/run.py --valgrind    # daemon and client under valgrind (errors and leaks fail the test)
 ```
 
-78 tests in seven suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`, `robustness`). Each one starts its own daemon in a temporary folder, so they run in parallel (`-j N`). The interactive shell is tested in a pseudo-terminal: completion, history, `Ctrl+R`, `tail -f` with `Ctrl+C`, attach and `Ctrl+]`, vi mode. Only the Python standard library is needed. What each test checks is in [docs/Evaluation.md](docs/Evaluation.md#pruebas-automáticas).
+79 tests in seven suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`, `robustness`). Each one starts its own daemon in a temporary folder, so they run in parallel (`-j N`). The interactive shell is tested in a pseudo-terminal: completion, history, `Ctrl+R`, `tail -f` with `Ctrl+C`, attach and `Ctrl+]`, vi mode. Only the Python standard library is needed. What each test checks is in [docs/Evaluation.md](docs/Evaluation.md#pruebas-automáticas).
 
 ## 📄 License
 

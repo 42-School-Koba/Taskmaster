@@ -7,7 +7,7 @@
 	#include <pwd.h>															// struct passwd, getpwuid(), getpwnam()
 	#include <grp.h>															// struct group, getgrnam()
 	#include <regex>															// std::regex_match()
-	#include <climits>															// INT_MAX
+	#include <climits>															// INT_MAX, PATH_MAX, NAME_MAX
 	#include <set>																// std::set
 
 #pragma endregion
@@ -40,6 +40,15 @@
 		std::string fullPath;
 
 		if (value.empty())											{ errno = EINVAL;	return (false); }
+
+		// A name longer than NAME_MAX (or a path longer than PATH_MAX) cannot exist or be created
+		if (value.size() >= PATH_MAX)								{ errno = ENAMETOOLONG;	return (false); }
+		for (size_t start = 0, end; start < value.size(); start = end + 1) {
+			end = value.find('/', start);
+			if (end == std::string::npos) end = value.size();
+			if (end - start > NAME_MAX)								{ errno = ENAMETOOLONG;	return (false); }
+		}
+
 		if (allow_none && toLower(value) == "none")										return (true);
 		if (allow_auto && toLower(value) == "auto")										return (true);
 		else if (is_directory && toLower(value) == "do not change")	fullPath = expand_path(".", current_path);

@@ -50,7 +50,7 @@ A partir de aquí, las líneas con `taskmaster>` se escriben en la shell de `tas
 |---|---|
 | Hay entrega en el repositorio | Sí |
 | Funciones prohibidas | C++17 con la librería estándar y POSIX. Ninguna librería externa: el parser de la configuración, el editor de línea, HTTP, JSON y WebSocket están hechos a mano. La web carga xterm.js desde un CDN en el navegador; no forma parte del código compilado |
-| Sin segfaults ni cierres inesperados | Las 78 pruebas pasan también bajo valgrind sin errores ni fugas (`make test-valgrind`) |
+| Sin segfaults ni cierres inesperados | Las 79 pruebas pasan también bajo valgrind sin errores ni fugas (`make test-valgrind`) |
 
 ---
 
@@ -530,7 +530,7 @@ Nov 15 00:46:49 host taskmasterd[3965873]: success: say_00 entered RUNNING state
 ## Pruebas automáticas
 
 ```bash
-make test                          # las 78 pruebas, en paralelo (unos 16 segundos)
+make test                          # las 79 pruebas, en paralelo (unos 16 segundos)
 make test-valgrind                 # igual, con taskmasterd y taskmasterctl bajo valgrind (alrededor de un minuto)
 python3 tests/run.py daemon shell  # solo esas suites
 python3 tests/run.py -k reload     # solo las pruebas cuyo nombre contiene 'reload'
@@ -543,11 +543,11 @@ Solo hace falta Python 3 (librería estándar) y, para `--valgrind`, valgrind. C
 Salida:
 
 ```
-Taskmaster: 78 pruebas, 8 a la vez
+Taskmaster: 79 pruebas, 8 a la vez
   config/help_and_version OK 0.0s
   daemon/autostart OK 2.0s
   ...
-Las 78 pruebas pasan (11s)
+Las 79 pruebas pasan (11s)
 ```
 
 Si una falla, muestra por qué y termina con código 1.
@@ -655,6 +655,7 @@ Si una falla, muestra por qué y termina con código 1.
 | `no_fd_leaks` | Tras reinicios, peticiones y clientes que se cortan, el daemon no pierde descriptores ni deja zombis |
 | `restart_loop_is_throttled` | Un programa que sale al momento con `autorestart=true` no se reinicia en un bucle sin pausa |
 | `sighup_storm` | 50 `SIGHUP` seguidos: sigue respondiendo y no reinicia nada |
+| `name_too_long` | Un nombre de 300 caracteres da "File name too long" y el resto sigue |
 
 ### `shell`: la shell interactiva en un pseudo-terminal
 
