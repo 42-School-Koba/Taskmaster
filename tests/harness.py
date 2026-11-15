@@ -128,7 +128,7 @@ class Daemon:
 	inet: añade [inet_http_server] en un puerto libre; auth: (usuario, contraseña) en los dos servidores
 	"""
 
-	def __init__(self, programs="", inet=False, auth=None, taskmasterd="", foreground=True, start=True, config_password=None):
+	def __init__(self, programs="", inet=False, auth=None, taskmasterd="", foreground=True, start=True, config_password=None, limits=""):
 		self.dir = tempfile.mkdtemp(prefix="tm-test-")
 		self.conf = os.path.join(self.dir, "taskmasterd.conf")
 		self.sock = os.path.join(self.dir, "tm.sock")
@@ -137,6 +137,7 @@ class Daemon:
 		self.port = free_port() if inet else None
 		self.auth = auth
 		self.config_password = config_password
+		self.limits = limits					# Órdenes de ulimit antes de arrancar (p. ej. "-Sn 256")
 		self.foreground = foreground
 		self.process = None
 		self.ctl_count = 0
@@ -188,6 +189,8 @@ class Daemon:
 		command = [DAEMON_BIN, "-c", self.conf]
 		if VALGRIND:
 			command = valgrind_prefix(self.path("vg-daemon.%p.log")) + command
+		if self.limits:
+			command = ["bash", "-c", f"ulimit {self.limits} && exec \"$@\"", "bash"] + command
 		self.output = open(self.path("daemon.out"), "w")
 		self.process = subprocess.Popen(command, stdout=self.output, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=self.dir, start_new_session=True)
 		if self.foreground:

@@ -78,14 +78,15 @@ def tail_signal_clear_events(t):
 	check(code == 0 and "web-out" in output, f"tail: {output!r}")
 	code, output = d.ctl("tail", "web", "stderr")
 	check(code == 0 and "web-err" in output and "web-out" not in output, f"tail stderr: {output!r}")
-	code, output = d.ctl("signal", "TERM", "web")
-	check(code == 0 and "signalled" in output, f"signal: {output!r}")
 	code, output = d.ctl("events", "web")
 	check(code == 0 and "STARTING" in output and "RUNNING" in output, f"events: {output!r}")
 	code, output = d.ctl("clear", "web")
 	check(code == 0 and "cleared" in output, f"clear: {output!r}")
 	code, output = d.ctl("tail", "web")
 	check("web-out" not in output, f"tras clear el tail debería estar vacío: {output!r}")
+	# La señal al final: web muere, se reinicia y vuelve a escribir
+	code, output = d.ctl("signal", "TERM", "web")
+	check(code == 0 and "signalled" in output, f"signal: {output!r}")
 
 
 @test("ctl")

@@ -50,7 +50,7 @@ A partir de aquí, las líneas con `taskmaster>` se escriben en la shell de `tas
 |---|---|
 | Hay entrega en el repositorio | Sí |
 | Funciones prohibidas | C++17 con la librería estándar y POSIX. Ninguna librería externa: el parser de la configuración, el editor de línea, HTTP, JSON y WebSocket están hechos a mano. La web carga xterm.js desde un CDN en el navegador; no forma parte del código compilado |
-| Sin segfaults ni cierres inesperados | Las 64 pruebas pasan también bajo valgrind sin errores ni fugas (`make test-valgrind`) |
+| Sin segfaults ni cierres inesperados | Las 78 pruebas pasan también bajo valgrind sin errores ni fugas (`make test-valgrind`) |
 
 ---
 
@@ -453,6 +453,10 @@ INFO success: sleeper_00 entered RUNNING state, process has stayed up for > than
 | Matar el cliente con `Ctrl+C` o cerrar la terminal | El daemon sigue como si nada |
 | `kill -TERM` al daemon | Para todos los procesos (los que ignoran `SIGTERM`, con `SIGKILL`) y termina |
 | Varios clientes a la vez | Cada uno ve lo mismo |
+| `stdout_logfile=/dev/full` (disco lleno) | Un aviso `No space left on device` en el log; el proceso sigue |
+| Otro programa escuchando en el socket o el puerto | Error claro; no le roba el socket ni borra nada |
+| Una configuración binaria o sin `[taskmasterd]` | Error "not a text file" / valores por defecto; nunca un cierre inesperado |
+| Cientos de programas, o quedarse sin descriptores (`ulimit -n`) | Los que no caben quedan en `FATAL` con "Too many open files"; el daemon sigue respondiendo |
 
 ---
 
@@ -526,8 +530,8 @@ Nov 15 00:46:49 host taskmasterd[3965873]: success: say_00 entered RUNNING state
 ## Pruebas automáticas
 
 ```bash
-make test                          # las 64 pruebas, en paralelo (unos 11 segundos)
-make test-valgrind                 # igual, con taskmasterd y taskmasterctl bajo valgrind (unos 30 segundos)
+make test                          # las 78 pruebas, en paralelo (unos 16 segundos)
+make test-valgrind                 # igual, con taskmasterd y taskmasterctl bajo valgrind (alrededor de un minuto)
 python3 tests/run.py daemon shell  # solo esas suites
 python3 tests/run.py -k reload     # solo las pruebas cuyo nombre contiene 'reload'
 python3 tests/run.py -j 1          # una a una
@@ -539,11 +543,11 @@ Solo hace falta Python 3 (librería estándar) y, para `--valgrind`, valgrind. C
 Salida:
 
 ```
-Taskmaster: 64 pruebas, 8 a la vez
+Taskmaster: 78 pruebas, 8 a la vez
   config/help_and_version OK 0.0s
   daemon/autostart OK 2.0s
   ...
-Las 64 pruebas pasan (11s)
+Las 78 pruebas pasan (11s)
 ```
 
 Si una falla, muestra por qué y termina con código 1.
@@ -632,6 +636,25 @@ Si una falla, muestra por qué y termina con código 1.
 | `commands_from_stdin` | Varias órdenes por stdin |
 | `server_from_inet_section_with_auth` | Sin `[taskmasterctl]` usa la sección del servidor; por TCP con usuario y contraseña |
 | `shutdown` | `shutdown` para el daemon y sus procesos |
+
+### `robustness`: casos límite y recursos
+
+| Prueba | Comprueba |
+|---|---|
+| `config_without_taskmasterd_section` | Una configuración con solo programas arranca con los valores por defecto |
+| `binary_config_rejected` | Un fichero binario da el error "not a text file" en vez de abortar |
+| `non_ascii` | Nombres, variables y salida con caracteres no ASCII |
+| `huge_config_line_numbers` | Una configuración de 200000 líneas: los errores llevan su línea real |
+| `many_programs` | 300 programas arrancan y `status` responde rápido |
+| `unix_socket_in_use_not_stolen` | Si otro programa escucha en el socket, error y el socket sigue siendo suyo |
+| `unix_socket_path_is_regular_file` | Si en la ruta del socket hay un fichero normal, error y no se borra |
+| `inet_port_in_use` | Con el puerto ocupado avisa y el socket UNIX sigue funcionando |
+| `raises_soft_fd_limit` | Sube el límite blando de descriptores hasta `minfds` sin ser root |
+| `fd_exhaustion_keeps_running` | Sin descriptores para todos: los que no caben fallan con "Too many open files" y el daemon sigue atendiendo |
+| `log_on_full_disk` | Con `/dev/full` como log avisa una vez y el proceso sigue |
+| `no_fd_leaks` | Tras reinicios, peticiones y clientes que se cortan, el daemon no pierde descriptores ni deja zombis |
+| `restart_loop_is_throttled` | Un programa que sale al momento con `autorestart=true` no se reinicia en un bucle sin pausa |
+| `sighup_storm` | 50 `SIGHUP` seguidos: sigue respondiendo y no reinicia nada |
 
 ### `shell`: la shell interactiva en un pseudo-terminal
 

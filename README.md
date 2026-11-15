@@ -62,7 +62,7 @@ Other targets: `re`, `clean`, `fclean`, `wipe`, `test-valgrind`.
 
 ## 🚀 Quick start
 
-The `etc/` folder has a configuration with one program for every case of the subject (one that never starts, one that dies, one that ignores `SIGTERM`, a lot of output with rotation...). How to use it in the evaluation, with the commands and the expected output, is in [doc/evaluacion.md](doc/evaluacion.md) (Spanish).
+The `etc/` folder has a configuration with one program for every case of the subject (one that never starts, one that dies, one that ignores `SIGTERM`, a lot of output with rotation...). How to use it in the evaluation, with the commands and the expected output, is in [docs/Evaluation.md](docs/Evaluation.md) (Spanish).
 
 ```bash
 mkdir -p /tmp/taskmaster
@@ -267,7 +267,7 @@ python3 tests/run.py -k reload     # only the tests whose name contains 'reload'
 python3 tests/run.py --valgrind    # daemon and client under valgrind (errors and leaks fail the test)
 ```
 
-64 tests in six suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`). Each one starts its own daemon in a temporary folder, so they run in parallel (`-j N`). The interactive shell is tested in a pseudo-terminal: completion, history, `Ctrl+R`, `tail -f` with `Ctrl+C`, attach and `Ctrl+]`, vi mode. Only the Python standard library is needed. What each test checks is in [doc/evaluacion.md](doc/evaluacion.md#pruebas-automáticas).
+78 tests in seven suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`, `robustness`). Each one starts its own daemon in a temporary folder, so they run in parallel (`-j N`). The interactive shell is tested in a pseudo-terminal: completion, history, `Ctrl+R`, `tail -f` with `Ctrl+C`, attach and `Ctrl+]`, vi mode. Only the Python standard library is needed. What each test checks is in [docs/Evaluation.md](docs/Evaluation.md#pruebas-automáticas).
 
 ## 📄 License
 

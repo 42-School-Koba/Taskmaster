@@ -19,14 +19,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness															# noqa: E402
-import test_config, test_daemon, test_reload, test_api, test_ctl, test_shell	# noqa: E402,F401
+import test_config, test_daemon, test_reload, test_api, test_ctl, test_shell, test_robustness	# noqa: E402,F401
 
 GREEN, RED, YELLOW, DIM, RESET = ("\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m") if sys.stdout.isatty() else ("",) * 5
 
 
 def main():
 	parser = argparse.ArgumentParser(description="Pruebas de Taskmaster")
-	parser.add_argument("suites", nargs="*", help="suites a ejecutar (config, daemon, reload, api, ctl, shell)")
+	parser.add_argument("suites", nargs="*", help="suites a ejecutar (config, daemon, reload, api, ctl, shell, robustness)")
 	parser.add_argument("-k", dest="filter", default="", help="solo las pruebas cuyo nombre contiene este texto")
 	parser.add_argument("--valgrind", action="store_true", help="ejecuta taskmasterd y taskmasterctl bajo valgrind")
 	parser.add_argument("--keep", action="store_true", help="no borra los directorios temporales de las pruebas que fallan")
