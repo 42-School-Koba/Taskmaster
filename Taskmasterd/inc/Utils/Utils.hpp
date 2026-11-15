@@ -45,8 +45,8 @@
 				std::string	filename;
 				std::string	msg;
 				uint8_t		level;
-				uint16_t	line;
-				uint16_t	order;
+				uint32_t	line;
+				uint32_t	order;
 			};
 
 			// Variables
@@ -119,7 +119,7 @@
 			static bool							valid_serverurl(const std::string &value);
 
 			// Error
-			static void							error_add(std::string& filename, std::string msg, uint8_t level, uint16_t line, uint16_t order);
+			static void							error_add(std::string& filename, std::string msg, uint8_t level, uint32_t line, uint32_t order);
 			static void							error_print();
 
 			// Array

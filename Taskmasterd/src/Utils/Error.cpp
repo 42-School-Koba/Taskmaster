@@ -16,7 +16,7 @@
 
 #pragma region "Add"
 
-	void Utils::error_add(std::string& filename, std::string msg, uint8_t level, uint16_t line, uint16_t order) {
+	void Utils::error_add(std::string& filename, std::string msg, uint8_t level, uint32_t line, uint32_t order) {
 		errors.push_back({filename, msg, level, line, order});
 	}
 

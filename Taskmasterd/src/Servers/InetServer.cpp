@@ -72,7 +72,7 @@
 
 		void InetServer::initialize() {
 			std::string configFile;
-			uint16_t	order = 0;
+			uint32_t	order = 0;
 			disabled = false;
 			sockfd = -1;
 			port = 9001;
@@ -177,7 +177,7 @@
 		addr.sin_port = htons(port);
 		if (inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) != 1) {
 			Log.error("Inet Server: invalid IP address format: " + ip);
-			::close(sockfd); disabled = true;
+			::close(sockfd); sockfd = -1; disabled = true;
 			return (1);
 		}
 
@@ -186,14 +186,14 @@
 
 		if (bind(sockfd, (sockaddr *)&addr, sizeof(addr)) == -1) {
 			Log.error("Inet Server: failed to bind socket - " + std::string(strerror(errno)));
-			::close(sockfd); disabled = true;
+			::close(sockfd); sockfd = -1; disabled = true;
 			return (1);
 		}
 		Log.debug("Inet Server: socket bound to " + (hostname.empty() ? ip : hostname) + ":" + std::to_string(port));
 
 		if (listen(sockfd, 50) == -1) {
 			Log.error("Inet Server: failed to listen on socket - " + std::string(strerror(errno)));
-			::close(sockfd); disabled = true;
+			::close(sockfd); sockfd = -1; disabled = true;
 			return (1);
 		}
 

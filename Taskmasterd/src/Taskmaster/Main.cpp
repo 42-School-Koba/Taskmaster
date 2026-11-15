@@ -3,12 +3,13 @@
 	#include "Taskmaster/Taskmaster.hpp"
 
 	#include <iostream>															// std::cerr()
+	#include <csignal>															// kill(), SIGKILL
 
 #pragma endregion
 
 #pragma region "Main"
 
-	int main(int argc, char **argv) {
+	static int run(int argc, char **argv) {
 		int result = 0;
 
 		Signal::set_for_load();
@@ -78,6 +79,22 @@
 		tskm.cleanup();
 
 		return ((Signal::signum) ? 128 + Signal::signum : result);
+	}
+
+	// A bug must not leave orphan processes: they are killed and taskmasterd exits with an error instead of aborting
+	int main(int argc, char **argv) {
+		try {
+			return (run(argc, argv));
+		} catch (const std::exception& e) {
+			std::cerr << "taskmasterd: unexpected error: " << e.what() << std::endl;
+			try {
+				Log.critical(std::string("Taskmasterd: unexpected error, stopping everything: ") + e.what());
+				for (auto& program : tskm.programs)
+					for (auto& proc : program.processes) if (proc.pid > 0) kill(-proc.pid, SIGKILL);
+				tskm.cleanup();
+			} catch (...) {}
+			return (1);
+		}
 	}
 
 #pragma endregion

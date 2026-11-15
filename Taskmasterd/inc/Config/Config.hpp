@@ -32,7 +32,7 @@
 			struct ConfigEntry {
 				std::string	value;
 				std::string	filename;
-				uint16_t	line;
+				uint32_t	line;
 				uint32_t	order;
 			};
 
@@ -56,7 +56,7 @@
 		private:
 
 			// Variables
-			uint16_t													order;
+			uint32_t													order;
 			std::map<std::string, std::set<std::string>>				validKeys;
 			std::set<std::string>										validSections;
 			std::string													currentSection;

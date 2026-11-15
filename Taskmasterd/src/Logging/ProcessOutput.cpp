@@ -39,7 +39,8 @@
 			if (_log_failed)										return (1);
 			if (logfile.empty() || Utils::toUpper(logfile) == "NONE")	return (1);
 
-			_log_fd = open(logfile.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
+			// O_NONBLOCK: a FIFO without a reader fails at once instead of blocking taskmasterd
+			_log_fd = open(logfile.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NONBLOCK, 0644);
 			if (_log_fd == -1) {
 				_log_failed = true;
 				Log.error("Process: " + process_name + " cannot open " + stream_name + " log file " + logfile + " - " + std::string(strerror(errno)));
@@ -151,7 +152,7 @@
 
 	// Returns 0 if data was read or the fd has nothing more for now, 1 on EOF or error (the caller closes the fd)
 	int ProcessOutput::read_from(int from_fd) {
-		char buffer[8192];
+		static char buffer[65536];													// A whole pipe at once (static: not on the stack)
 
 		for (int i = 0; i < 16; ++i) {
 			ssize_t n = ::read(from_fd, buffer, sizeof(buffer));
@@ -172,23 +173,29 @@
 	void ProcessOutput::write(const char *data, size_t size) {
 		if (!size) return;
 
-		// Raw buffer (for attach)
+		// Raw buffer (for attach). The buffers are trimmed when they double: moving them on every read costs a lot
 		_raw.append(data, size);
 		_raw_total += size;
-		if (_raw.size() > BUFFER_MAX) _raw.erase(0, _raw.size() - BUFFER_MAX);
+		if (_raw.size() > 2 * BUFFER_MAX) _raw.erase(0, _raw.size() - BUFFER_MAX);
 
-		std::string text = (strip_ansi) ? filter_ansi(data, size) : std::string(data, size);
-		if (text.empty()) return;
+		// Without strip_ansi the data is used as it is (no copy)
+		std::string filtered;
+		if (strip_ansi) {
+			filtered = filter_ansi(data, size);
+			data = filtered.data();
+			size = filtered.size();
+		}
+		if (!size) return;
 
 		// Memory buffer (for tail)
-		_buffer += text;
-		_total += text.size();
-		if (_buffer.size() > BUFFER_MAX) _buffer.erase(0, _buffer.size() - BUFFER_MAX);
+		_buffer.append(data, size);
+		_total += size;
+		if (_buffer.size() > 2 * BUFFER_MAX) _buffer.erase(0, _buffer.size() - BUFFER_MAX);
 
 		// Log file
 		if (!open_log()) {
-			const char	*ptr = text.data();
-			size_t		left = text.size();
+			const char	*ptr = data;
+			size_t		left = size;
 
 			while (left) {
 				size_t chunk = left;
@@ -211,7 +218,7 @@
 		}
 
 		// Syslog
-		if (syslog) send_syslog(text);
+		if (syslog) send_syslog(std::string(data, size));
 	}
 
 #pragma endregion

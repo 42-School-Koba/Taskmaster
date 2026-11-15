@@ -158,15 +158,13 @@
 	int Utils::parse_fd_limit(uint16_t minfds) {
 		struct rlimit rl;
 
-		if (!getrlimit(RLIMIT_NOFILE, &rl)) {
-			if (rl.rlim_cur > minfds) return (0);
-			else if (getuid() == 0 && rl.rlim_cur < rl.rlim_max && minfds <= rl.rlim_max) {
-				rl.rlim_cur = minfds;
-				return (setrlimit(RLIMIT_NOFILE, &rl) != 0);
-			}
-		}
+		// Like supervisor: any user can raise the soft limit up to the hard one; only root can raise the hard one
+		if (getrlimit(RLIMIT_NOFILE, &rl)) return (1);
+		if (rl.rlim_cur >= minfds) return (0);
 
-		return (1);
+		rl.rlim_cur = minfds;
+		if (rl.rlim_max < minfds) rl.rlim_max = minfds;
+		return (setrlimit(RLIMIT_NOFILE, &rl) != 0);
 	}
 
 #pragma endregion
@@ -176,15 +174,13 @@
 	int Utils::parse_process_limit(uint16_t minprocs) {
 		struct rlimit rl;
 
-		if (getrlimit(RLIMIT_NPROC, &rl) == 0) {
-			if (rl.rlim_cur > minprocs) return (0);
-			else if (getuid() == 0 && rl.rlim_cur < rl.rlim_max && minprocs <= rl.rlim_max) {
-				rl.rlim_cur = minprocs;
-				return (setrlimit(RLIMIT_NPROC, &rl) != 0);
-			}
-		}
+		// Like supervisor: any user can raise the soft limit up to the hard one; only root can raise the hard one
+		if (getrlimit(RLIMIT_NPROC, &rl)) return (1);
+		if (rl.rlim_cur >= minprocs) return (0);
 
-		return (1);
+		rl.rlim_cur = minprocs;
+		if (rl.rlim_max < minprocs) rl.rlim_max = minprocs;
+		return (setrlimit(RLIMIT_NPROC, &rl) != 0);
 	}
 
 #pragma endregion

@@ -62,16 +62,18 @@
 			return (true);
 		}
 
-		std::filesystem::path dir = p.parent_path();
-		if (!std::filesystem::exists(dir))							{ errno = ENOENT;	return (false); }
-		if (!std::filesystem::is_directory(dir))					{ errno = ENOTDIR;	return (false); }
-		if (access(dir.c_str(), W_OK))								{ errno = EACCES;	return (false); }
-
-
+		// A file that exists only has to be writable (like /dev/null or a log in a directory of root)
 		if (std::filesystem::exists(p)) {
 			if (std::filesystem::is_directory(p))					{ errno = EISDIR;	return (false); }
 			if (access(p.c_str(), W_OK))							{ errno = EACCES;	return (false); }
+			return (true);
 		}
+
+		// A new file needs a directory where it can be created
+		std::filesystem::path dir = p.parent_path();
+		if (!std::filesystem::exists(dir))							{ errno = ENOENT;	return (false); }
+		if (!std::filesystem::is_directory(dir))					{ errno = ENOTDIR;	return (false); }
+		if (access(dir.c_str(), W_OK | X_OK))						{ errno = EACCES;	return (false); }
 
 		return (true);
 	}

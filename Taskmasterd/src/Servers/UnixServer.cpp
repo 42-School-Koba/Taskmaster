@@ -85,7 +85,7 @@
 
 		void UnixServer::initialize() {
 			std::string configFile;
-			uint16_t	order = 0;
+			uint32_t	order = 0;
 			disabled = false;
 			sockfd = -1;
 			chown_uid = -1;
@@ -262,13 +262,23 @@
 		addr.sun_family = AF_UNIX;
 		std::memcpy(addr.sun_path, file.c_str(), file.size() + 1);
 
-		unlink(addr.sun_path);
+		// On error the socket file is not ours: close() must not remove it
+		auto fail = [this](const std::string& message) { Log.error("Unix Server: " + message); ::close(sockfd); sockfd = -1; disabled = true; return (1); };
 
-		if (bind(sockfd, (sockaddr *)&addr, sizeof(addr)) == -1) {
-			Log.error("Unix Server: failed to bind socket - " + std::string(strerror(errno)));
-			::close(sockfd); disabled = true;
-			return (1);
+		// Only a socket that nobody is listening on is replaced (like supervisor)
+		struct stat st;
+		if (lstat(file.c_str(), &st) == 0) {
+			if (!S_ISSOCK(st.st_mode)) return (fail(file + " already exists and is not a socket"));
+
+			int probe = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+			bool in_use = (probe != -1 && connect(probe, (sockaddr *)&addr, sizeof(addr)) == 0);
+			if (probe != -1) ::close(probe);
+			if (in_use) return (fail("another program is already listening on " + file));
+
+			unlink(addr.sun_path);
 		}
+
+		if (bind(sockfd, (sockaddr *)&addr, sizeof(addr)) == -1) return (fail("failed to bind socket - " + std::string(strerror(errno))));
 		Log.debug("Unix Server: socket bound to path " + file);
 
 		if (::chmod(file.c_str(), chmod) == -1) {
@@ -279,7 +289,8 @@
 
 		if (listen(sockfd, 50) == -1) {
 			Log.error("Unix Server: failed to listen on socket - " + std::string(strerror(errno)));
-			::close(sockfd); disabled = true;
+			close();
+			disabled = true;
 			return (1);
 		}
 

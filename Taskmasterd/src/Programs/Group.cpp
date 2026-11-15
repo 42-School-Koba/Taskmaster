@@ -56,7 +56,7 @@
 
 		void Group::initialize() {
 			std::string configFile;
-			uint16_t	order = 0;
+			uint32_t	order = 0;
 
 			ConfigParser::ConfigEntry *entry = Config.get_value_entry(section, "priority");
 			if (entry) { configFile = entry->filename; order = entry->order; }

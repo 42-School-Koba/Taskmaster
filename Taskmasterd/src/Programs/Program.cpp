@@ -193,7 +193,7 @@
 						entry->value = "NONE";
 					}
 				} else if (Utils::toUpper(entry->value) != "NONE") {
-					if (!Utils::valid_path(entry->value, dir)) {
+					if (!Utils::valid_path(entry->value, dir, false, false, false, true)) {		// /dev/null, /dev/stdout... are valid
 						Utils::error_add(entry->filename, "[" + section + "] " + key + ": invalid path - " + std::string(strerror(errno)), ERROR, entry->line, entry->order + 2);
 						entry->value = "NONE";
 					}
@@ -344,9 +344,9 @@
 
 	#pragma region "Add Groups"
 
-		void Program::add_groups(std::map<std::string, std::string>& env, std::string& configFile, uint16_t order) {
+		void Program::add_groups(std::map<std::string, std::string>& env, std::string& configFile, uint32_t order) {
 			std::string	g_programs, group_name, group_names;
-			uint16_t	g_order = 65535;
+			uint32_t	g_order = UINT32_MAX;
 
 			for (auto& [group, keys] : Config.sections) {
 				if (group.substr(0, 6) == "group:") {
@@ -393,7 +393,7 @@
 
 		void Program::initialize() {
 			std::string configFile;
-			uint16_t	order = 0;
+			uint32_t	order = 0;
 			disabled = false;
 
 			ConfigParser::ConfigEntry *entry = Config.get_value_entry(section, "directory");
@@ -552,7 +552,7 @@
 					entry = Config.get_value_entry(section, "process_name");
 					std::string	file = (entry) ? entry->filename : configFile;
 					int			line = (entry) ? entry->line : 0;
-					uint16_t	pos = (entry) ? entry->order : order;
+					uint32_t	pos = (entry) ? entry->order : order;
 
 					if (proc.name.empty())	Utils::error_add(file, "[" + section + "] process_name: empty value", ERROR, line, pos);
 					else					Utils::error_add(file, "[" + section + "] process_name: '" + proc.name + "' is repeated, with numprocs > 1 it must contain ${PROCESS_NUM}", ERROR, line, pos);

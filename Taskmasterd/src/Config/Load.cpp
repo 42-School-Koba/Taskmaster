@@ -4,6 +4,8 @@
 
 	#include <cstring>															// strerror()
 	#include <fstream>															// std::ifstream
+	#include <sstream>															// std::istringstream
+	#include <iterator>															// std::istreambuf_iterator
 	#include <iostream>															// std::cerr()
 
 #pragma endregion
@@ -74,13 +76,22 @@
 			return;
 		}
 
+		// A binary file (it has NUL bytes) is not a configuration
+		std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		if (content.find('\0') != std::string::npos) {
+			Utils::error_add(configFile, "not a text file", CRITICAL, 0, order);
+			Log.error("Taskmasterd: " + configFile + " is not a text file");
+			return;
+		}
+		std::istringstream stream(content);
+
 		file_loaded = true;
 
 		std::string	line;
 		int			lineNumber = 0;
 		bool		invalidSection = false;
 
-		while (std::getline(file, line)) { lineNumber++; order += 7;
+		while (std::getline(stream, line)) { lineNumber++; order += 7;
 			bool start_space = (!line.empty() && isspace(line[0]));
 			if ((line = Utils::trim(Utils::remove_comments(line))).empty()) continue;
 
@@ -112,6 +123,19 @@
 		}
 
 		load_file(Options.configuration);
+
+		// Without [taskmasterd] (a file with only programs, or not a configuration at all) its default values are used
+		auto& daemon_section = sections["taskmasterd"];
+		for (const auto& [key, value] : defaultValues["taskmasterd"]) {
+			if (daemon_section.count(key)) continue;
+			ConfigEntry entry;
+			entry.value = value;
+			entry.filename = mainConfigFile;
+			entry.line = 0;
+			entry.order = order++;
+			daemon_section[key] = entry;
+		}
+
 		merge_options(Options);
 
 		tskm.initialize();
