@@ -12,7 +12,8 @@ from harness import test, check, wait_until, slow, Daemon, DAEMON_BIN
 def run_daemon(conf, seconds=2):
 	"""Arranca taskmasterd en primer plano unos segundos y devuelve (código, salida)."""
 	try:
-		result = subprocess.run([DAEMON_BIN, "-n", "-c", conf], capture_output=True, text=True, timeout=slow(seconds))
+		# Desde el directorio de la prueba: sin [taskmasterd] el log por defecto se crea en el directorio actual
+		result = subprocess.run([DAEMON_BIN, "-n", "-c", conf], capture_output=True, text=True, timeout=slow(seconds), cwd=os.path.dirname(conf))
 		return result.returncode, result.stdout + result.stderr
 	except subprocess.TimeoutExpired as expired:
 		output = (expired.stdout or b"") + (expired.stderr or b"")
