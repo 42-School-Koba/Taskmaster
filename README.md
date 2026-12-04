@@ -1,196 +1,192 @@
 <div align="center">
 
-![System & Kernel](https://img.shields.io/badge/System-brown?style=for-the-badge)
-![Job Control](https://img.shields.io/badge/Job-Control-blue?style=for-the-badge)
-![Daemon Process](https://img.shields.io/badge/Daemon-Process-green?style=for-the-badge)
-![C++ Language](https://img.shields.io/badge/Language-C++17-red?style=for-the-badge)
+# 📋 Taskmaster
 
-*A job-control daemon with supervisor-like features*
+**Un supervisor de procesos al estilo de supervisord, en C++17.**
+
+Arranca programas, los mantiene vivos y los reinicia cuando mueren. Se controla desde una shell,<br>
+desde la línea de órdenes o desde una web, con la misma configuración que supervisor.
+
+Proyecto de 42 School · Sistema
+
+**Español** · [English](README.en.md)
+
+![Taskmaster](images/W_Taskmaster.jpg)
 
 </div>
 
-<div align="center">
-  <img src="/images/W_Taskmaster.jpg">
-</div>
+`Taskmaster` es un proyecto de `42 School`: un daemon de control de trabajos al estilo de [supervisor](http://supervisord.org). Arranca programas, los mantiene vivos, los reinicia cuando mueren y permite controlarlos desde una shell, desde la línea de órdenes o desde una página web. Va más allá del enunciado: el mismo formato de configuración y el mismo comportamiento que supervisor, una API HTTP + JSON de verdad, una interfaz web con terminal, un editor de línea con modos emacs y vi, y una batería de pruebas automáticas.
 
-# Taskmaster
+Todo es C++17 con la librería estándar y POSIX: sin librerías externas.
 
-[README en Español](README_es.md)
-
-`Taskmaster` is a `42 School` project: a job-control daemon in the spirit of [supervisor](http://supervisord.org). It starts programs, keeps them alive, restarts them when they die and gives full control over them from a shell, from the command line or from a web page. It goes beyond the subject: same configuration format and behaviour as supervisor, a real HTTP + JSON API, a web interface with a terminal, a line editor with emacs and vi modes, and an automated test suite.
-
-Everything is C++17 with the standard library and POSIX only: no external libraries.
-
-## ✨ Features
+## Características
 
 ### Daemon (`taskmasterd`)
-- Real daemon (double fork, `setsid`, pidfile with lock) or foreground with `-n`
-- Supervisor state machine: `STOPPED`, `STARTING`, `RUNNING`, `BACKOFF`, `STOPPING`, `EXITED`, `FATAL`
-- `startsecs`, `startretries`, `autorestart` (`true` / `false` / `unexpected`), `exitcodes`, `stopsignal`, `stopwaitsecs`, `stopasgroup`, `killasgroup`, priorities
-- `numprocs`, groups, environment, working directory, umask, user per program, pseudo-terminal (`tty_mode`)
-- stdout / stderr to files with rotation, `redirect_stderr`, syslog, ANSI stripping
-- Hot reload (`SIGHUP` or `reload`): only what changed is touched, the rest keeps its pid
-- Privilege de-escalation: started as root with `user=` in `[taskmasterd]`, it switches to that user before creating any file
-- HTTP/1.1 + JSON server on a UNIX socket and/or TCP, with authentication (plain or `{SHA}` password), sessions and blocking after failed logins
-- Web interface served by the daemon itself
+- Daemon de verdad (doble fork, `setsid`, pidfile con bloqueo) o en primer plano con `-n`
+- La máquina de estados de supervisor: `STOPPED`, `STARTING`, `RUNNING`, `BACKOFF`, `STOPPING`, `EXITED`, `FATAL`
+- `startsecs`, `startretries`, `autorestart` (`true` / `false` / `unexpected`), `exitcodes`, `stopsignal`, `stopwaitsecs`, `stopasgroup`, `killasgroup`, prioridades
+- `numprocs`, grupos, entorno, directorio de trabajo, umask, usuario por programa, pseudo-terminal (`tty_mode`)
+- stdout / stderr a ficheros con rotación, `redirect_stderr`, syslog, limpieza de códigos ANSI
+- Recarga en caliente (`SIGHUP` o `reload`): solo se toca lo que cambia, el resto conserva su pid
+- Bajada de privilegios: arrancado como root con `user=` en `[taskmasterd]`, cambia a ese usuario antes de crear ningún fichero
+- Servidor HTTP/1.1 + JSON en un socket UNIX y/o TCP, con autenticación (contraseña en claro o `{SHA}`), sesiones y bloqueo tras varios intentos fallidos
+- Interfaz web servida por el propio daemon
 
-### Client (`taskmasterctl`)
-- The commands of `supervisorctl` and some more (`events`, `open`, `editor`, `history`)
-- Own line editor (ported from 42sh): emacs, vi and dumb modes, history with `Ctrl+R`, kill ring, undo, multi-line, wide characters
-- Context-aware completion: commands, programs, groups, `group:*`, `program:process`, signals, `stdout`/`stderr`
-- `start` / `stop` / `restart` wait until the processes are done; `tail -f`, `maintail -f`
-- `attach` (or `fg`): your terminal connected to the process, `Ctrl+]` to detach
-- Non-interactive mode with exit codes (0 ok, 1 error, 2 cannot connect) and commands from stdin
+### Cliente (`taskmasterctl`)
+- Los comandos de `supervisorctl` y algunos más (`events`, `open`, `editor`, `history`)
+- Editor de línea propio (portado de 42sh): modos emacs, vi y tonto, historial con `Ctrl+R`, anillo de cortes, deshacer, varias filas, caracteres anchos
+- Completado según el contexto: comandos, programas, grupos, `grupo:*`, `programa:proceso`, señales, `stdout`/`stderr`
+- `start` / `stop` / `restart` esperan a que los procesos terminen; `tail -f`, `maintail -f`
+- `attach` (o `fg`): tu terminal conectado al proceso, `Ctrl+]` para soltarlo
+- Modo no interactivo con códigos de salida (0 bien, 1 error, 2 no puede conectar) y órdenes por stdin
 
 ### Web
-- Login, live status, filter, multi-select
-- Start / stop / restart, signals, clear, events, reload (with the configuration errors), shutdown
-- Live tail of every process and of the daemon log
-- Attach with [xterm.js](https://xtermjs.org) through a WebSocket (local echo for processes without a terminal)
-- Light and dark themes, works on mobile
+- Login, estado en vivo, filtro, selección múltiple
+- Start / stop / restart, señales, clear, events, reload (con los errores de la configuración), shutdown
+- Tail en vivo de cada proceso y del log del daemon
+- Attach con [xterm.js](https://xtermjs.org) por WebSocket (eco local para los procesos sin terminal)
+- Tema claro y oscuro, funciona en el móvil
 
-## 🔧 Build
+## Compilar
 
 ```bash
-git clone https://github.com/Kobayashi82/taskmaster.git
-cd taskmaster
-make              # bin/taskmasterd and bin/taskmasterctl
-make test         # automated tests
+make              # bin/taskmasterd y bin/taskmasterctl
+make test         # pruebas automáticas
 ```
 
-Other targets: `re`, `clean`, `fclean`, `wipe`, `test-valgrind`.
+Otros objetivos: `re`, `clean`, `fclean`, `wipe`, `test-valgrind`.
 
-## 🚀 Quick start
+## Primeros pasos
 
-The `etc/` folder has a configuration with one program for every case of the subject (one that never starts, one that dies, one that ignores `SIGTERM`, a lot of output with rotation...). How to use it in the evaluation, with the commands and the expected output, is in [docs/Evaluation.md](docs/Evaluation.md) (Spanish).
+La carpeta `etc/` tiene una configuración con un programa por cada caso del enunciado (uno que nunca arranca, uno que muere, uno que ignora `SIGTERM`, mucha salida con rotación...). Cómo usarla en la evaluación, con los comandos y la salida esperada, está en [docs/Evaluation.md](docs/Evaluation.md).
 
 ```bash
 mkdir -p /tmp/taskmaster
-bin/taskmasterd -c etc/taskmasterd.conf          # in the background
-bin/taskmasterctl -c etc/taskmasterd.conf        # control shell
+bin/taskmasterd -c etc/taskmasterd.conf          # en segundo plano
+bin/taskmasterctl -c etc/taskmasterd.conf        # shell de control
 ```
 
-Web: <http://localhost:4242> (user `admin`, password `taskmaster`).
+Web: <http://localhost:4242> (usuario `admin`, contraseña `taskmaster`).
 
-## 🖥️ taskmasterd
+## taskmasterd
 
 ```
-taskmasterd [-c FILE] [-n] [-s] [-u USER] [-m UMASK] [-d DIR] [-l LOGFILE] [-y BYTES] [-z NUM]
-            [-e LEVEL] [-j PIDFILE] [-i ID] [-q DIR] [-k] [-a NUM] [-t] [-p NUM] [-h] [-v]
+taskmasterd [-c FICHERO] [-n] [-s] [-u USUARIO] [-m UMASK] [-d DIR] [-l LOG] [-y BYTES] [-z NUM]
+            [-e NIVEL] [-j PIDFILE] [-i ID] [-q DIR] [-k] [-a NUM] [-t] [-p NUM] [-h] [-v]
 ```
 
-| Option | Description |
+| Opción | Descripción |
 |---|---|
-| `-c, --configuration` | Configuration file |
-| `-n, --nodaemon` | Run in the foreground |
-| `-s, --silent` | No logs on stdout (foreground) |
-| `-u, --user` | User to switch to when started as root (name or uid) |
-| `-m, --umask` | Umask of the daemon and its processes |
-| `-d, --directory` | Working directory |
-| `-l, --logfile` / `-y, --logfile_maxbytes` / `-z, --logfile_backups` | Daemon log and its rotation |
+| `-c, --configuration` | Fichero de configuración |
+| `-n, --nodaemon` | En primer plano |
+| `-s, --silent` | Sin logs por stdout (en primer plano) |
+| `-u, --user` | Usuario al que cambiar si arranca como root (nombre o uid) |
+| `-m, --umask` | Umask del daemon y de sus procesos |
+| `-d, --directory` | Directorio de trabajo |
+| `-l, --logfile` / `-y, --logfile_maxbytes` / `-z, --logfile_backups` | Log del daemon y su rotación |
 | `-e, --loglevel` | `debug`, `info`, `warning`, `error`, `critical` |
-| `-j, --pidfile` | Pidfile (also used as a lock: only one instance) |
-| `-i, --identifier` | Name of this instance |
-| `-q, --childlogdir` | Folder for the `AUTO` logs of the processes |
-| `-k, --nocleanup` | Accepted for compatibility with supervisor (the `AUTO` logs have fixed names and are reused) |
-| `-a, --minfds` / `-p, --minprocs` | Minimum file descriptors / processes (raised if possible) |
-| `-t, --strip_ansi` | Strip ANSI codes from the process logs |
+| `-j, --pidfile` | Pidfile (también sirve de bloqueo: una sola instancia) |
+| `-i, --identifier` | Nombre de esta instancia |
+| `-q, --childlogdir` | Carpeta de los logs `AUTO` de los procesos |
+| `-k, --nocleanup` | Se acepta por compatibilidad con supervisor (los logs `AUTO` tienen nombre fijo y se reutilizan) |
+| `-a, --minfds` / `-p, --minprocs` | Mínimo de descriptores / procesos (los sube si puede) |
+| `-t, --strip_ansi` | Quita los códigos ANSI de los logs de los procesos |
 
-Without `-c` it looks for `taskmasterd.conf` in `../etc/`, `../`, `./`, `etc/`, `/etc/` and `/etc/taskmaster/`.
+Sin `-c` busca `taskmasterd.conf` en `../etc/`, `../`, `./`, `etc/`, `/etc/` y `/etc/taskmaster/`.
 
-| Signal | Effect |
+| Señal | Efecto |
 |---|---|
-| `SIGHUP` | Reload the configuration |
-| `SIGTERM`, `SIGINT`, `SIGQUIT` | Stop every process (by priority) and exit |
+| `SIGHUP` | Recarga la configuración |
+| `SIGTERM`, `SIGINT`, `SIGQUIT` | Para todos los procesos (por prioridad) y termina |
 
-## 🖥️ taskmasterctl
+## taskmasterctl
 
 ```
-taskmasterctl [-c FILE] [-s URL] [-u USER] [-p PASSWORD] [-i] [-e emacs|vi|dumb] [ACTION [ARGS...]]
+taskmasterctl [-c FICHERO] [-s URL] [-u USUARIO] [-p CONTRASEÑA] [-i] [-e emacs|vi|dumb] [ACCIÓN [ARGUMENTOS...]]
 ```
 
-Without an action it opens the shell. It reads `[taskmasterctl]` from the configuration; if there is no such section, it takes the address and the credentials from `[unix_http_server]` or `[inet_http_server]`, so the same `taskmasterd.conf` is enough.
+Sin acción abre la shell. Lee `[taskmasterctl]` de la configuración; si no existe, saca la dirección y las credenciales de `[unix_http_server]` o `[inet_http_server]`, así que con el mismo `taskmasterd.conf` basta.
 
-| Command | Description |
+| Comando | Descripción |
 |---|---|
-| `status [name...]` | State of all or some processes |
-| `start / stop / restart <name...\|all>` | Waits until they are running / stopped |
-| `signal <signal> <name...\|all>` | Send a signal (`HUP`, `USR1`, `9`...) |
-| `tail [-f] [-BYTES] <name> [stdout\|stderr]` | Last output, `-f` to follow it (`Ctrl+C` to stop) |
-| `maintail [-f] [-BYTES]` | Log of the daemon |
-| `attach <name>` / `fg <name>` | Terminal connected to the process, `Ctrl+]` to detach |
-| `events <name> [count]` | State changes of a process |
-| `clear <name...\|all>` | Empty the logs of processes |
-| `avail` | Configured programs |
-| `reload` / `update` | Reload the configuration and show what changed and the errors |
-| `pid [name...\|all]` | Pid of the daemon or of processes |
-| `shutdown` | Stop everything and the daemon |
-| `version`, `open <url>`, `editor [mode]`, `history [n\|-c]`, `help [command]`, `exit` | |
+| `status [nombre...]` | Estado de todos o de algunos procesos |
+| `start / stop / restart <nombre...\|all>` | Espera a que estén en marcha / parados |
+| `signal <señal> <nombre...\|all>` | Envía una señal (`HUP`, `USR1`, `9`...) |
+| `tail [-f] [-BYTES] <nombre> [stdout\|stderr]` | Última salida, `-f` para seguirla (`Ctrl+C` para parar) |
+| `maintail [-f] [-BYTES]` | Log del daemon |
+| `attach <nombre>` / `fg <nombre>` | Terminal conectado al proceso, `Ctrl+]` para soltarlo |
+| `events <nombre> [cantidad]` | Cambios de estado de un proceso |
+| `clear <nombre...\|all>` | Vacía los logs de procesos |
+| `avail` | Programas configurados |
+| `reload` / `update` | Recarga la configuración y muestra lo que cambió y los errores |
+| `pid [nombre...\|all]` | Pid del daemon o de procesos |
+| `shutdown` | Para todo y el daemon |
+| `version`, `open <url>`, `editor [modo]`, `history [n\|-c]`, `help [comando]`, `exit` | |
 
-Names: `program` (all its processes), `program:process`, `group`, `group:*`, `process` or `all`.
+Nombres: `programa` (todos sus procesos), `programa:proceso`, `grupo`, `grupo:*`, `proceso` o `all`.
 
-`[taskmasterctl]` keys: `serverurl` (`unix:///path` or `http://host:port`), `username`, `password`, `prompt`, `history_file` (default `~/.taskmasterctl_history`), `editor`.
+Claves de `[taskmasterctl]`: `serverurl` (`unix:///ruta` o `http://host:puerto`), `username`, `password`, `prompt`, `history_file` (por defecto `~/.taskmasterctl_history`), `editor`.
 
-## ⚙️ Configuration
+## Configuración
 
-The format is supervisor's: `[taskmasterd]`, `[program:x]`, `[group:x]`, `[include]`, `[unix_http_server]`, `[inet_http_server]` and `[taskmasterctl]`. Comments start with `;` or `#`. Values accept quotes, escapes and variables. Errors are reported with their line: a program with errors is disabled and the rest keeps working.
+El formato es el de supervisor: `[taskmasterd]`, `[program:x]`, `[group:x]`, `[include]`, `[unix_http_server]`, `[inet_http_server]` y `[taskmasterctl]`. Los comentarios empiezan por `;` o `#`. Los valores admiten comillas, escapes y variables. Los errores se muestran con su línea: un programa con errores queda desactivado y el resto sigue funcionando.
 
 ### `[taskmasterd]`
 
-| Key | Default |
+| Clave | Por defecto |
 |---|---|
 | `nodaemon`, `silent` | `false` |
-| `user` | do not switch |
+| `user` | no cambia |
 | `umask` | `022` |
-| `directory` | do not change |
+| `directory` | no cambia |
 | `logfile` | `taskmasterd.log` |
 | `logfile_maxbytes` / `logfile_backups` / `logfile_syslog` | `50MB` / `10` / `false` |
 | `loglevel` | `info` |
 | `pidfile` | `taskmasterd.pid` |
 | `identifier` | `taskmaster` |
-| `childlogdir` | temporary folder |
+| `childlogdir` | carpeta temporal |
 | `strip_ansi`, `nocleanup` | `false` |
 | `minfds` / `minprocs` | `1024` / `200` |
-| `environment` | `KEY=value, KEY2="value"` for every process |
+| `environment` | `CLAVE=valor, CLAVE2="valor"` para todos los procesos |
 
-### `[program:name]`
+### `[program:nombre]`
 
-| Key | Default | |
+| Clave | Por defecto | |
 |---|---|---|
-| `command` | (required) | Path or command in `PATH`, with arguments; supports globbing |
-| `process_name` | `${PROGRAM_NAME}_${PROCESS_NUM:02d}` | With `numprocs > 1` it must use `${PROCESS_NUM}` |
+| `command` | (obligatorio) | Ruta u orden del `PATH`, con argumentos; admite globbing |
+| `process_name` | `${PROGRAM_NAME}_${PROCESS_NUM:02d}` | Con `numprocs > 1` debe usar `${PROCESS_NUM}` |
 | `numprocs` / `numprocs_start` | `1` / `0` | |
-| `priority` | `999` | Lower starts first and stops last |
+| `priority` | `999` | Menor arranca antes y para después |
 | `autostart` | `true` | |
-| `startsecs` | `1` | Seconds running to be considered started |
+| `startsecs` | `1` | Segundos en marcha para darlo por arrancado |
 | `startretries` | `3` | |
-| `autorestart` | `unexpected` | `true`, `false` or `unexpected` |
-| `exitcodes` | `0` | Expected exit codes |
+| `autorestart` | `unexpected` | `true`, `false` o `unexpected` |
+| `exitcodes` | `0` | Códigos de salida esperados |
 | `stopsignal` | `TERM` | `TERM`, `HUP`, `INT`, `QUIT`, `KILL`, `USR1`, `USR2` |
-| `stopwaitsecs` | `10` | Then `SIGKILL` |
-| `stopasgroup` / `killasgroup` | `false` | Signal the whole process group |
-| `user` | do not switch | Only possible as root |
-| `directory` | do not change | |
-| `umask` | the daemon's | |
-| `tty_mode` | `false` | Pseudo-terminal (needed for interactive programs) |
+| `stopwaitsecs` | `10` | Después, `SIGKILL` |
+| `stopasgroup` / `killasgroup` | `false` | La señal va a todo el grupo de procesos |
+| `user` | no cambia | Solo posible como root |
+| `directory` | no cambia | |
+| `umask` | la del daemon | |
+| `tty_mode` | `false` | Pseudo-terminal (necesario para programas interactivos) |
 | `redirect_stderr` | `false` | |
-| `stdout_logfile` / `stderr_logfile` | `AUTO` | Path, `AUTO` (in `childlogdir`) or `none` |
+| `stdout_logfile` / `stderr_logfile` | `AUTO` | Ruta, `AUTO` (en `childlogdir`) o `none` |
 | `*_logfile_maxbytes` / `*_logfile_backups` / `*_logfile_syslog` | `50MB` / `10` / `false` | |
-| `environment` | | Can use `${PROCESS_NUM}` and the other variables |
-| `serverurl` | `AUTO` | Exported as `TASKMASTER_SERVER_URL` |
+| `environment` | | Puede usar `${PROCESS_NUM}` y las demás variables |
+| `serverurl` | `AUTO` | Se exporta como `TASKMASTER_SERVER_URL` |
 
-### Other sections
+### Otras secciones
 
-| Section | Keys |
+| Sección | Claves |
 |---|---|
-| `[group:name]` | `programs` (comma separated), `priority` |
-| `[include]` | `files` (globbing, relative to the file) |
-| `[unix_http_server]` | `file` (default: socket in the temporary folder), `chmod` (`0700`), `chown`, `username`, `password` |
-| `[inet_http_server]` | `port` (`host:port`, required), `username`, `password` |
+| `[group:nombre]` | `programs` (separados por comas), `priority` |
+| `[include]` | `files` (globbing, relativo al fichero) |
+| `[unix_http_server]` | `file` (por defecto: socket en la carpeta temporal), `chmod` (`0700`), `chown`, `username`, `password` |
+| `[inet_http_server]` | `port` (`host:puerto`, obligatorio), `username`, `password` |
 
-`password` can be plain text or `{SHA}` followed by the SHA-1 in hexadecimal.
+`password` puede ir en claro o como `{SHA}` seguido del SHA-1 en hexadecimal.
 
-### Example
+### Ejemplo
 
 ```ini
 [taskmasterd]
@@ -220,65 +216,55 @@ stopsignal=INT
 programs=web
 ```
 
-## 🔤 Variables
+## Variables
 
-They are expanded in every value: the environment of the daemon plus the variables below.
+Se expanden en todos los valores: el entorno del daemon más las variables de abajo.
 
-| Syntax | Result |
+| Sintaxis | Resultado |
 |---|---|
-| `$VAR`, `${VAR}` | Value |
-| `${VAR:-default}` / `${VAR:+value}` | Default if empty / value if not empty |
-| `${#VAR}` | Length |
-| `${VAR:offset}`, `${VAR:offset:len}`, `${VAR: -n}`, `${VAR: -n:len}` | Substring |
-| `${VAR:^}`, `${VAR:^^}`, `${VAR:,}`, `${VAR:,,}` | Upper / lower case (first letter or all) |
-| `${VAR:~}` | File name (after the last `/`) |
-| `${VAR:02d}`, `${VAR:5d}`, `${VAR:x}`, `${VAR:X}`, `${VAR:#x}`, `${VAR:o}` | Number formats |
+| `$VAR`, `${VAR}` | Valor |
+| `${VAR:-defecto}` / `${VAR:+valor}` | Defecto si está vacía / valor si no lo está |
+| `${#VAR}` | Longitud |
+| `${VAR:inicio}`, `${VAR:inicio:long}`, `${VAR: -n}`, `${VAR: -n:long}` | Subcadena |
+| `${VAR:^}`, `${VAR:^^}`, `${VAR:,}`, `${VAR:,,}` | Mayúsculas / minúsculas (primera letra o todo) |
+| `${VAR:~}` | Nombre de fichero (lo que va tras la última `/`) |
+| `${VAR:02d}`, `${VAR:5d}`, `${VAR:x}`, `${VAR:X}`, `${VAR:#x}`, `${VAR:o}` | Formatos numéricos |
 
-| Configuration variables | |
+| Variables de configuración | |
 |---|---|
-| `HERE` | Folder of the configuration file |
-| `HOST_NAME` | Host name |
-| `PROGRAM_NAME`, `GROUP_NAME`, `GROUP_NAMES`, `NUMPROCS`, `PROCESS_NUM` | Of the program being read |
+| `HERE` | Carpeta del fichero de configuración |
+| `HOST_NAME` | Nombre del equipo |
+| `PROGRAM_NAME`, `GROUP_NAME`, `GROUP_NAMES`, `NUMPROCS`, `PROCESS_NUM` | Del programa que se está leyendo |
 
-Every process receives `TASKMASTER_ENABLED`, `TASKMASTER_PROCESS_NAME` and `TASKMASTER_SERVER_URL`, and `TASKMASTER_GROUP_NAME` / `TASKMASTER_GROUP_NAMES` when it belongs to a group.
+Cada proceso recibe `TASKMASTER_ENABLED`, `TASKMASTER_PROCESS_NAME` y `TASKMASTER_SERVER_URL`, y `TASKMASTER_GROUP_NAME` / `TASKMASTER_GROUP_NAMES` si pertenece a un grupo.
 
-## 🌐 HTTP API
+## API HTTP
 
-The daemon and the client talk HTTP/1.1 + JSON; the web page uses the same API. Authentication: `Basic` or the session cookie of `/api/login`.
+El daemon y el cliente hablan HTTP/1.1 + JSON; la web usa la misma API. Autenticación: `Basic` o la cookie de sesión de `/api/login`.
 
-| Method | Path | |
+| Método | Ruta | |
 |---|---|---|
-| `GET` | `/api/status[?target=x]` | Processes and their state |
+| `GET` | `/api/status[?target=x]` | Procesos y su estado |
 | `POST` | `/api/start`, `/api/stop`, `/api/restart` | `{"targets": [...], "wait": true}` |
 | `POST` | `/api/signal` | `{"targets": [...], "signal": "HUP"}` |
 | `POST` | `/api/clear`, `/api/reload`, `/api/shutdown` | |
-| `GET` | `/api/tail?name=x&stream=stdout&follow=1` | Chunked while it follows |
+| `GET` | `/api/tail?name=x&stream=stdout&follow=1` | Por trozos mientras sigue |
 | `GET` | `/api/maintail?follow=1` | |
-| `GET` | `/api/attach?name=x` | WebSocket: binary frames are the terminal |
+| `GET` | `/api/attach?name=x` | WebSocket: los frames binarios son el terminal |
 | `GET` | `/api/history?name=x`, `/api/programs`, `/api/version`, `/api/pid` | |
-| `POST` | `/api/login`, `/api/logout` | Web session |
+| `POST` | `/api/login`, `/api/logout` | Sesión de la web |
 
-## 🧪 Tests
+## Pruebas
 
 ```bash
 make test                          # python3 tests/run.py
-python3 tests/run.py shell api     # only some suites
-python3 tests/run.py -k reload     # only the tests whose name contains 'reload'
-python3 tests/run.py --valgrind    # daemon and client under valgrind (errors and leaks fail the test)
+python3 tests/run.py shell api     # solo algunas suites
+python3 tests/run.py -k reload     # solo las pruebas cuyo nombre contiene 'reload'
+python3 tests/run.py --valgrind    # daemon y cliente bajo valgrind (errores y fugas hacen fallar la prueba)
 ```
 
-79 tests in seven suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`, `robustness`). Each one starts its own daemon in a temporary folder, so they run in parallel (`-j N`). The interactive shell is tested in a pseudo-terminal: completion, history, `Ctrl+R`, `tail -f` with `Ctrl+C`, attach and `Ctrl+]`, vi mode. Only the Python standard library is needed. What each test checks is in [docs/Evaluation.md](docs/Evaluation.md#pruebas-automáticas).
+79 pruebas en siete suites (`config`, `daemon`, `reload`, `api`, `ctl`, `shell`, `robustness`). Cada una arranca su propio daemon en una carpeta temporal, así que van en paralelo (`-j N`). La shell interactiva se prueba en un pseudo-terminal: completado, historial, `Ctrl+R`, `tail -f` con `Ctrl+C`, attach y `Ctrl+]`, modo vi. Solo hace falta la librería estándar de Python. Qué comprueba cada prueba está en [docs/Evaluation.md](docs/Evaluation.md#pruebas-automáticas).
 
-## 📄 License
+## Licencia
 
-This project is licensed under the WTFPL – [Do What the Fuck You Want to Public License](http://www.wtfpl.net/about/).
-
----
-
-<div align="center">
-
-**📋 Developed as part of the 42 School curriculum 📋**
-
-"*Because processes need a reliable babysitter"*
-
-</div>
+[WTFPL](http://www.wtfpl.net/about/).
